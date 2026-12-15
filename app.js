@@ -98,6 +98,16 @@
         return r.json()
       })
   }
+  // 날짜 칸: 시트에는 날짜 값(일련번호, yyyy-mm-dd 표시)으로 쓰고, 서식이 빠져 숫자로 읽히면 'YYYY-MM-DD' 로 되돌린다
+  var DATE_HEAD = /^(날짜|등록일|수정일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일|단계 변경일)$/
+  var EPOCH = Date.UTC(1899, 11, 30)
+  function fromSerial(h, v) { return DATE_HEAD.test(h) && typeof v === 'number' && v > 0 && v < 80000 ? new Date(EPOCH + Math.round(v) * 864e5).toISOString().slice(0, 10) : v }
+  function toSerial(v) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(v).trim()); if (!m) return v
+    var t = Date.UTC(+m[1], +m[2] - 1, +m[3]), d = new Date(t)
+    if (d.getUTCMonth() !== +m[2] - 1 || d.getUTCDate() !== +m[3]) throw new Error('없는 날짜예요: ' + v)
+    return Math.round((t - EPOCH) / 864e5)
+  }
   function rng(tab, a1) { return encodeURIComponent("'" + tab + "'" + (a1 ? '!' + a1 : '')) }
   function readTab(tab) {
     return api('/values/' + rng(tab, 'A1:Z') + '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING').then(function (j) {
@@ -106,7 +116,7 @@
         var r = v[i] || []
         if (!r.some(function (c) { return String(c).trim() })) continue
         var o = { _row: i + 1 }
-        head.forEach(function (h, j) { if (h) o[h] = r[j] == null ? '' : r[j] })
+        head.forEach(function (h, j) { if (h) o[h] = r[j] == null ? '' : fromSerial(h, r[j]) })
         out.push(o)
       }
       return { head: head, rows: out }
@@ -123,7 +133,7 @@
           var r = v[i] || []
           if (!r.some(function (c) { return String(c).trim() })) continue
           var o = { _row: i + 1 }
-          head.forEach(function (h, j) { if (h) o[h] = r[j] == null ? '' : r[j] })
+          head.forEach(function (h, j) { if (h) o[h] = r[j] == null ? '' : fromSerial(h, r[j]) })
           rows.push(o)
         }
         out[tabs[k]] = { head: head, rows: rows }
@@ -551,13 +561,14 @@
         if (tab === '일정' && !got['내용'] && !got['고객명']) { toast('고객명이나 내용을 넣어 주세요'); return }
         if (got['고객명'] && tab !== '고객' && L['고객'].indexOf(got['고객명']) < 0 && !confirm('「' + got['고객명'] + '」은 고객 탭에 없는 이름이에요. 그대로 저장할까요?')) return
         if (tab === '고객' && !r && L['고객'].indexOf(got['고객명']) >= 0) { toast('이미 있는 고객이에요 — 목록에서 눌러 고쳐 주세요'); return }
-        $('#fSave', d).disabled = true
         var row = head.map(function (h) {
           if (h in got) return got[h]
           if (r) return r[h] == null ? '' : r[h]
           return /^(등록일|수정일)$/.test(h) ? today() : ''
         })
         if (r && head.indexOf('수정일') >= 0) row[head.indexOf('수정일')] = today()
+        try { row = row.map(function (v, i) { return DATE_HEAD.test(head[i]) && v !== '' ? toSerial(v) : v }) } catch (err) { toast(err.message); return }
+        $('#fSave', d).disabled = true
         var what = fields.filter(function (h) { return !r || String(r[h] == null ? '' : r[h]) !== String(got[h]) }).map(function (h) { return h + '=' + got[h] }).join(' · ')
         if (r && !what) { d.remove(); return }
         var save = r

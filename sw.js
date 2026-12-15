@@ -1,5 +1,5 @@
 // 앱 껍데기만 담아 둔다(홈 화면 앱으로 설치되게). 시트 데이터는 담지 않는다 — 늘 새로 읽는다.
-var CACHE = 'sales-assistant-v2'
+var CACHE = 'sales-assistant-v3'
 var SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL) })); self.skipWaiting() })
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE }).map(function (k) { return caches.delete(k) })) })); self.clients.claim() })
