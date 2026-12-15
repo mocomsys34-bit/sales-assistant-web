@@ -5,7 +5,10 @@
 //     (🔊 켜 두면 새 답이 오자마자 저절로). 브라우저 내장 음성은 쓰지 않는다(12-13 사용자 「품질이 너무 안 나옴」).
 //   · 보드: 영업 단계 칸반 — 열은 시트 「단계」 탭(회사마다 다른 단계표), 카드는 「영업기회」 한 줄. 카드의 「▸ 다음 단계」는 시트를 직접 고치지 않고
 //     「질문」 탭에 「[단계] …」 한 줄을 올린다 — 오케스트레이터(pipeline 스킬)가 그 단계의 문서를 만들고 단계 · 단계기록을 남긴다.
-//   · 장부 보기: 영업기회 · 고객 · 이슈 · 활동 · 회의록 · 계약 탭을 읽기 전용 목록으로.
+//   · 장부 보기: 영업기회 · 고객 · 이슈 · 활동 · 회의록 · 계약 · 유지보수 · 수금(계산서) · 일정 탭을 목록으로.
+//   · 직접 입력: 일정 · 고객 · 계약 · 유지보수 · 수금 · 활동 · 이슈 · 지원은 「＋」 로 새 줄, 카드를 누르면 고치기(고르기 값은 「목록」 탭).
+//     쓸 때마다 「변경기록」 탭에 「이름(화면)」 으로 한 줄. 지우기는 없음(시트에서 직접).
+//   · 현황: 시트 「대시보드」 탭(수식)의 계산 결과를 그대로 — 이 페이지에서 따로 더하지 않는다.
 // 설정: index.html 의 window.SALES_CONFIG = { clientId, domain } — 구글 OAuth 웹 클라이언트(이 페이지 주소가 「승인된 자바스크립트 원본」).
 // 시트: 처음 한 번 주소를 붙여 넣거나 ?sheet=<주소 또는 ID> 링크로 연다(이 기기에 기억). 시트를 공유받지 못한 계정은 아무것도 못 본다.
 (function () {
@@ -15,7 +18,7 @@
   var SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
   var API = 'https://sheets.googleapis.com/v4/spreadsheets/'
   var K = { auth: 'ss-auth', sheet: 'ss-sheet', speak: 'ss-speak', state: 'ss-oauth-state' }
-  var VIEWS = [['chat', '채팅'], ['board', '보드'], ['영업기회', '영업기회'], ['고객', '고객'], ['이슈', '이슈'], ['영업활동', '활동'], ['회의록', '회의록'], ['계약', '계약'], ['지원이력', '지원']]
+  var VIEWS = [['chat', '채팅'], ['dash', '현황'], ['일정', '일정'], ['board', '보드'], ['고객', '고객'], ['유지보수', '유지보수'], ['수금', '계산서'], ['계약', '계약'], ['영업기회', '영업기회'], ['영업활동', '활동'], ['이슈', '이슈'], ['회의록', '회의록'], ['지원이력', '지원']]
   var $ = function (s, el) { return (el || document).querySelector(s) }
   var app = $('#app')
   var auth = load(K.auth)
@@ -188,7 +191,7 @@
     $('#composer').hidden = v !== 'chat'
     $('#menu').hidden = true
     $('#main').innerHTML = '<div class="loading">불러오는 중…</div>'
-    if (v === 'chat') { firstLoad = true; refreshChat() } else if (v === 'board') { stopTimer(); showBoard() } else { stopTimer(); showTab(v) }
+    if (v === 'chat') { firstLoad = true; refreshChat() } else if (v === 'board') { stopTimer(); showBoard() } else if (v === 'dash') { stopTimer(); showDash() } else { stopTimer(); showTab(v) }
   }
   function start() {
     if (!auth) return gate()
@@ -386,7 +389,7 @@
   }
 
   // ---------- 장부 보기(읽기 전용) ----------
-  var TITLE = { '영업기회': ['고객명', '건명'], '고객': ['고객명', '업종'], '이슈': ['고객명', '이슈'], '영업활동': ['고객명', '내용'], '회의록': ['고객명', '제목'], '계약': ['고객명', '계약명'], '지원이력': ['고객명', '요청 내용'] }
+  var TITLE = { '영업기회': ['고객명', '건명'], '고객': ['고객명', '업종'], '이슈': ['고객명', '이슈'], '영업활동': ['고객명', '내용'], '회의록': ['고객명', '제목'], '계약': ['고객명', '계약명'], '지원이력': ['고객명', '요청 내용'], '유지보수': ['고객명', '유지보수 계약명'], '수금': ['고객명', '건명'], '일정': ['고객명', '내용'] }
   var DATE = { '이슈': '등록일', '영업활동': '날짜', '회의록': '날짜', '지원이력': '날짜' }
   function money(v) {
     // 한 화면에서 단위가 섞이지 않게: 1억 이상은 「1.2억」, 1만 이상은 「9,500만」, 그 아래는 원
@@ -401,6 +404,9 @@
     if (/^https?:\/\//.test(String(v))) return '<a href="' + esc(v) + '" target="_blank" rel="noopener">' + (/document/.test(v) ? '📄 문서' : '📁 열기') + '</a>'
     return esc(v)
   }
+  function today() { return nowKst().slice(0, 10) }
+  function thisMonth() { return nowKst().slice(0, 7) }
+  function sumOf(xs, k) { return xs.reduce(function (s, r) { return s + (Number(r[k]) || 0) }, 0) }
   function showTab(tab) {
     // 영업기회는 단계표(「단계」 탭)도 함께 읽어 진행 중 합계 · 정렬을 단계표대로(단계 이름을 코드에 박지 않음)
     var load = tab === '영업기회' ? readMany(['영업기회', '단계']).then(function (d) { var t = d['영업기회']; t.stages = d['단계'].rows; return t }) : readTab(tab)
@@ -412,11 +418,33 @@
       var rows = t.rows.slice()
       if (DATE[tab]) rows.sort(function (a, b) { return String(b[DATE[tab]]).localeCompare(String(a[DATE[tab]])) || b._row - a._row })
       if (tab === '영업기회') rows.sort(function (a, b) { return ORDER.indexOf(a['단계']) - ORDER.indexOf(b['단계']) || Number(b['금액(원)'] || 0) - Number(a['금액(원)'] || 0) })
+      if (tab === '일정') rows.sort(function (a, b) { return (String(a['날짜']) + String(a['시작'])).localeCompare(String(b['날짜']) + String(b['시작'])) })
+      if (tab === '유지보수') rows.sort(function (a, b) { return LIVE(b) - LIVE(a) || String(a['종료일']).localeCompare(String(b['종료일'])) })
+      if (tab === '수금') rows.sort(function (a, b) { return String(a['청구 예정일']).localeCompare(String(b['청구 예정일'])) })
       var main = $('#main')
-      main.innerHTML = '<div class="list"><input id="find" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off"><div id="sum"></div><div id="cards"></div></div>'
+      var extra = ''
+      if (tab === '일정') extra = '<div class="filters"><label><input type="checkbox" id="mine" checked> 내 일정만</label><label><input type="checkbox" id="past"> 지난 일정도</label></div>'
+      if (tab === '수금') {
+        var months = {}; rows.forEach(function (r) { var m = String(r['청구 예정일']).slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) months[m] = 1 })
+        var ms = Object.keys(months).sort(); var cur = months[thisMonth()] ? thisMonth() : (ms[ms.length - 1] || '')
+        extra = '<div class="filters"><select id="month"><option value="">전체 기간</option>' + ms.map(function (m) { return '<option' + (m === cur ? ' selected' : '') + '>' + m + '</option>' }).join('') + '</select>' +
+          '<label><input type="checkbox" id="undone"> 발행 전만</label></div>'
+      }
+      if (tab === '유지보수') extra = '<div class="filters"><label><input type="checkbox" id="live" checked> 유지보수 중만(계약 중 · 갱신 필요)</label></div>'
+      main.innerHTML = '<div class="list">' + (FORM[tab] ? '<button class="primary addbtn" id="addRow">＋ ' + esc(ADDLABEL[tab] || '새로 입력') + '</button>' : '') +
+        '<input id="find" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra + '<div id="sum"></div><div id="cards"></div></div>'
       var draw = function () {
         var f = $('#find').value.replace(/\s+/g, '').toLowerCase()
         var xs = rows.filter(function (r) { return !f || t.head.some(function (h) { return String(r[h] || '').replace(/\s+/g, '').toLowerCase().indexOf(f) >= 0 }) })
+        if (tab === '일정') {
+          if ($('#mine').checked) xs = xs.filter(function (r) { return !r['담당 영업'] || r['담당 영업'] === auth.me.name })
+          if (!$('#past').checked) xs = xs.filter(function (r) { return String(r['날짜']) >= today() })
+        }
+        if (tab === '수금') {
+          var m = $('#month').value
+          if (m) xs = xs.filter(function (r) { return String(r['청구 예정일']).slice(0, 7) === m })
+        }
+        if (tab === '유지보수' && $('#live').checked) xs = xs.filter(LIVE)
         var sum = xs.length + '건'
         if (tab === '영업기회') {
           var op = xs.filter(function (r) { return OPEN.indexOf(r['단계']) >= 0 })
@@ -425,18 +453,147 @@
           sum = '진행 중 ' + op.length + '건 · ' + money(a) + ' · 확률 반영 ' + money(Math.round(w)) + ' <span class="muted">(전체 ' + xs.length + '건)</span>'
         }
         if (tab === '이슈') sum = '열림 ' + xs.filter(function (r) { return r['상태'] !== '닫힘' }).length + '건 <span class="muted">(전체 ' + xs.length + '건)</span>'
+        if (tab === '유지보수') sum = xs.length + '건 · 연 ' + money(sumOf(xs, '금액(원/년)')) + ' <span class="muted">· 갱신 필요 ' + xs.filter(function (r) { return r['상태'] === '갱신 필요' }).length + '건</span>'
+        if (tab === '수금') {
+          var done = xs.filter(function (r) { return r['상태'] === '발행 완료' || r['상태'] === '수금 완료' })
+          var todo = xs.filter(function (r) { return !(r['상태'] === '발행 완료' || r['상태'] === '수금 완료') })
+          sum = xs.length + '건 · ' + money(sumOf(xs, '금액(원)')) + ' <span class="muted">· 발행 완료 ' + money(sumOf(done, '금액(원)')) + ' · 발행 전 ' + money(sumOf(todo, '금액(원)')) + '</span>'
+          if ($('#undone').checked) xs = todo
+        }
         $('#sum').innerHTML = sum
         var tt = TITLE[tab] || [t.head[0], t.head[1]]
-        $('#cards').innerHTML = xs.map(function (r) {
+        var lastDay = ''
+        $('#cards').innerHTML = xs.slice(0, 300).map(function (r) {
           var badge = r['단계'] || r['상태'] || r['유형'] || ''
-          return '<div class="rec"><div class="h"><b>' + esc(r[tt[0]]) + '</b>' + (badge ? '<span class="badge b-' + esc(badge) + '">' + esc(badge) + '</span>' : '') + '</div>' +
-            '<div class="t">' + esc(r[tt[1]]) + '</div><dl>' + t.head.filter(function (h) { return h && tt.indexOf(h) < 0 && h !== '단계' && h !== '상태' && h !== '유형' && String(r[h]).trim() !== '' })
+          var day = ''
+          if (tab === '일정' && r['날짜'] !== lastDay) { lastDay = r['날짜']; day = '<div class="day">' + esc(dayLabel(r['날짜'])) + '</div>' }
+          var head = tab === '일정' ? esc([r['시작'], r['끝']].filter(Boolean).join('–') || '종일') + ' · <b>' + esc(r['고객명'] || r['유형'] || '') + '</b>' : '<b>' + esc(r[tt[0]]) + '</b>'
+          return day + '<div class="rec' + (FORM[tab] ? ' edit' : '') + '" data-row="' + r._row + '"><div class="h">' + head + (badge ? '<span class="badge b-' + esc(badge) + '">' + esc(badge) + '</span>' : '') + '</div>' +
+            '<div class="t">' + esc(r[tt[1]]) + '</div><dl>' + t.head.filter(function (h) { return h && tt.indexOf(h) < 0 && h !== '단계' && h !== '상태' && h !== '유형' && !(tab === '일정' && /^(날짜|시작|끝|고객명)$/.test(h)) && String(r[h]).trim() !== '' })
             .map(function (h) { return '<dt>' + esc(h.replace(/\(.*\)$/, '')) + '</dt><dd>' + val(h, r[h]) + '</dd>' }).join('') + '</dl></div>'
-        }).join('') || '<p class="muted">없어요.</p>'
+        }).join('') + (xs.length > 300 ? '<p class="muted">앞 300건만 보여요 — 찾기로 좁혀 주세요.</p>' : '') || '<p class="muted">없어요.</p>'
       }
-      $('#find').oninput = draw
+      Array.prototype.forEach.call(main.querySelectorAll('#find, .filters input, .filters select'), function (el) { el.oninput = draw; el.onchange = draw })
+      if ($('#addRow')) $('#addRow').onclick = function () { openForm(tab, t.head, null) }
+      $('#cards').onclick = function (e) {
+        var c = e.target.closest('.rec.edit'); if (!c || e.target.closest('a')) return
+        var r = rows.filter(function (x) { return String(x._row) === c.getAttribute('data-row') })[0]
+        if (r) openForm(tab, t.head, r)
+      }
       draw()
     }, function (e) { if (e.message !== 'auth' && e.message !== 'access') $('#main').innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
+  }
+  function LIVE(r) { return r['상태'] === '계약 중' || r['상태'] === '갱신 필요' ? 1 : 0 }
+  function dayLabel(d) {
+    var x = new Date(String(d) + 'T00:00:00'); if (isNaN(x)) return String(d)
+    var diff = Math.round((x - new Date(today() + 'T00:00:00')) / 864e5)
+    return String(d) + ' (' + '일월화수목금토'[x.getDay()] + ')' + (diff === 0 ? ' · 오늘' : diff === 1 ? ' · 내일' : diff < 0 ? ' · 지남' : '')
+  }
+
+  // ---------- 직접 입력 · 고치기 ----------
+  // 탭별 입력 칸(머리글 중 이것만 보이고, 나머지 칸은 있는 값을 그대로 둔다). 고르기 값은 「목록」 탭 · 고객명은 「고객」 탭에서.
+  var FORM = {
+    '일정': ['날짜', '시작', '끝', '고객명', '담당 영업', '유형', '내용', '장소', '상태', '메모'],
+    '고객': ['고객명', '업종', '세부 업종', '지역', '담당 영업', '고객 담당자', '연락처', '메모'],
+    '계약': ['고객명', '계약명', '제품', '계약금액(원)', '계약일', '검수일', '무상 종료일', '계약 종료일', '유지보수 금액(원/년)', '청구 주기', '다음 수금일', '납품사', '계약 규모', '매입금액(원)', '메모'],
+    '유지보수': ['고객명', '유지보수 계약명', '제품', '연도', '금액(원/년)', '전년 금액(원)', '매입금액(원)', '계약사', '자동연장', '계약일', '시작일', '종료일', '엔지니어', '조건', '청구 주기', '계산서 메일', '발행 방법', '상태', '메모'],
+    '수금': ['고객명', '건명', '회차', '금액(원)', '청구 예정일', '수금일', '상태'],
+    '영업활동': ['날짜', '고객명', '담당 영업', '유형', '내용', '다음 할 일'],
+    '이슈': ['등록일', '고객명', '이슈', '구분', '담당', '상태'],
+    '지원이력': ['날짜', '고객명', '요청 내용', '조치', '담당']
+  }
+  var ADDLABEL = { '일정': '일정 등록', '고객': '고객 등록', '계약': '계약 입력', '유지보수': '유지보수 입력', '수금': '계산서 · 수금 입력', '영업활동': '활동 남기기', '이슈': '이슈 등록', '지원이력': '지원 남기기' }
+  var PICK = { '업종': '업종', '세부 업종': '세부 업종', '담당 영업': '담당 영업', '담당': '담당 영업', '청구 주기': '청구 주기', '자동연장': '자동연장' }
+  var PICK_BY = { '유지보수': { '상태': '유지보수 상태' }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태' }, '이슈': { '상태': ['열림', '닫힘'] } }
+  var DATES = /^(날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
+  var WIDE = /^(내용|메모|요청 내용|조치|이슈|조건|발행 방법|다음 할 일|계약 규모)$/
+  var lists = null
+  function loadLists() {
+    if (lists) return Promise.resolve(lists)
+    return readMany(['목록', '고객']).then(function (d) {
+      lists = { '고객': d['고객'].rows.map(function (r) { return r['고객명'] }).filter(Boolean) }
+      d['목록'].head.forEach(function (h) { if (h) lists[h] = d['목록'].rows.map(function (r) { return r[h] }).filter(function (x) { return String(x).trim() }) })
+      return lists
+    }, function () { lists = { '고객': [] }; return lists })
+  }
+  function openForm(tab, head, r) {
+    loadLists().then(function (L) {
+      var fields = FORM[tab].filter(function (h) { return head.indexOf(h) >= 0 })
+      var opts = function (h) {
+        if (h === '고객명') return L['고객']
+        var p = (PICK_BY[tab] || {})[h] || PICK[h]
+        return Array.isArray(p) ? p : (p ? L[p] || [] : null)
+      }
+      var d = document.createElement('div'); d.className = 'sheet form'
+      d.innerHTML = '<div class="card"><h3>' + esc(r ? tab + ' 고치기' : (ADDLABEL[tab] || tab + ' 입력')) + '</h3>' + (r ? '<p class="file">' + esc(tab) + ' 탭 ' + r._row + '행</p>' : '') +
+        fields.map(function (h, i) {
+          var v = r ? r[h] : (tab === '일정' && h === '상태' ? '예정' : (/^(담당 영업|담당)$/.test(h) ? auth.me.name : (DATES.test(h) && /^(날짜|등록일)$/.test(h) ? today() : (tab === '유지보수' && h === '연도' ? today().slice(0, 4) : ''))))
+          var o = opts(h), id = 'f' + i
+          var type = DATES.test(h) ? 'date' : (/^(시작|끝)$/.test(h) ? 'time' : (/\((원|원\/년|%)\)$/.test(h) ? 'number' : 'text'))
+          var input = WIDE.test(h) ? '<textarea id="' + id + '" rows="2">' + esc(v) + '</textarea>'
+            : '<input id="' + id + '" type="' + type + '"' + (o ? ' list="l' + i + '"' : '') + (type === 'number' ? ' inputmode="numeric" step="1"' : '') + ' value="' + esc(v) + '" autocomplete="off">' +
+              (o ? '<datalist id="l' + i + '">' + o.slice(0, 400).map(function (x) { return '<option value="' + esc(x) + '">' }).join('') + '</datalist>' : '')
+          return '<label for="' + id + '">' + esc(h) + (h === '고객명' && tab !== '고객' ? ' <small>(고객 탭 이름에서 고르기)</small>' : '') + '</label>' + input
+        }).join('') +
+        '<div class="row"><button id="fCancel">취소</button><button class="primary" id="fSave">' + (r ? '고친 내용 저장' : '저장') + '</button></div></div>'
+      document.body.appendChild(d)
+      $('#fCancel', d).onclick = function () { d.remove() }
+      d.onclick = function (e) { if (e.target === d) d.remove() }
+      $('#fSave', d).onclick = function () {
+        var got = {}
+        fields.forEach(function (h, i) {
+          var x = String($('#f' + i, d).value).trim()
+          if (x !== '' && /\((원|원\/년|%)\)$/.test(h)) x = Number(x.replace(/[,원\s]/g, ''))
+          got[h] = x
+        })
+        var need = tab === '고객' ? '고객명' : (tab === '일정' ? '날짜' : '고객명')
+        if (!got[need]) { toast(need + '을(를) 넣어 주세요'); return }
+        if (tab === '일정' && !got['내용'] && !got['고객명']) { toast('고객명이나 내용을 넣어 주세요'); return }
+        if (got['고객명'] && tab !== '고객' && L['고객'].indexOf(got['고객명']) < 0 && !confirm('「' + got['고객명'] + '」은 고객 탭에 없는 이름이에요. 그대로 저장할까요?')) return
+        if (tab === '고객' && !r && L['고객'].indexOf(got['고객명']) >= 0) { toast('이미 있는 고객이에요 — 목록에서 눌러 고쳐 주세요'); return }
+        $('#fSave', d).disabled = true
+        var row = head.map(function (h) {
+          if (h in got) return got[h]
+          if (r) return r[h] == null ? '' : r[h]
+          return /^(등록일|수정일)$/.test(h) ? today() : ''
+        })
+        if (r && head.indexOf('수정일') >= 0) row[head.indexOf('수정일')] = today()
+        var what = fields.filter(function (h) { return !r || String(r[h] == null ? '' : r[h]) !== String(got[h]) }).map(function (h) { return h + '=' + got[h] }).join(' · ')
+        if (r && !what) { d.remove(); return }
+        var save = r
+          ? api('/values/' + rng(tab, 'A' + r._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [row] } }).then(function () { return r._row })
+          : append(tab, row).then(function (j) { var m = /![A-Z]+(\d+)/.exec((j.updates || {}).updatedRange || ''); return m ? m[1] : '' })
+        save.then(function (n) {
+          append('변경기록', [nowKst(), auth.me.name + '(화면)', tab, n, (r ? '고침: ' : '추가: ') + what.slice(0, 400)]).catch(function () {})
+          if (tab === '고객') lists = null
+          d.remove(); toast(tab + ' ' + n + '행에 ' + (r ? '고쳤어요' : '저장했어요')); showTab(tab)
+        }, function (e) { $('#fSave', d).disabled = false; if (e.message !== 'auth') toast('저장하지 못했어요 — ' + e.message) })
+      }
+    })
+  }
+
+  // ---------- 현황(시트 「대시보드」 탭의 계산 결과를 그대로 보여 줌) ----------
+  function showDash() {
+    var R = ['A3:B3', 'A6:C14', 'E5:H12', 'A17:D30', 'E17:G24', 'E26:G40', 'J5:O80']
+    api('/values:batchGet?' + R.map(function (a) { return 'ranges=' + rng('대시보드', a) }).join('&') + '&valueRenderOption=FORMATTED_VALUE').then(function (j) {
+      if (view !== 'dash') return
+      var V = (j.valueRanges || []).map(function (x) { return (x.values || []).filter(function (r) { return r.some(function (c) { return String(c).trim() }) }) })
+      var table = function (rows, title, foot) {
+        if (!rows.length) return ''
+        return '<h4>' + esc(title) + '</h4><table class="tbl"><tr>' + rows[0].map(function (c) { return '<th>' + esc(c) + '</th>' }).join('') + '</tr>' +
+          rows.slice(1).map(function (r, i) { return '<tr' + (foot && i === rows.length - 2 ? ' class="tot"' : '') + '>' + rows[0].map(function (_, k) { return '<td>' + esc(r[k] == null ? '' : r[k]) + '</td>' }).join('') + '</tr>' }).join('') + '</table>'
+      }
+      var year = (V[0][0] || [])[1] || ''
+      var html = '<div class="dash"><div class="kpi">' + V[1].map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '<small>' + esc(r[2] || '') + '</small></b></div>' }).join('') + '</div>'
+      html += table(V[2], '등급별 유지보수(유지보수 중)', true)
+      html += table(V[3].map(function (r, i) { return i === 0 ? ['월', '발행 완료', '발행 전', '합계'] : r }), year + '년 월별 세금계산서', true)
+      html += table(V[4], '담당 영업별')
+      html += table(V[5], '업종별')
+      var renew = V[6].slice(1)
+      html += renew.length ? table(renew, '갱신 챙길 유지보수(종료 90일 안 · 지난 것)') : ''
+      html += '<p class="hint">시트 「대시보드」 탭의 계산 결과예요. 장부를 고치면 저절로 바뀝니다.</p></div>'
+      $('#main').innerHTML = html
+    }, function (e) { if (e.message !== 'auth' && e.message !== 'access') $('#main').innerHTML = '<p class="err">「대시보드」 탭을 읽지 못했어요 — ' + esc(e.message) + '</p>' })
   }
 
   // ---------- 보드(영업 단계 칸반) ----------
