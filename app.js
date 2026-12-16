@@ -429,6 +429,7 @@
     if (/^https?:\/\//.test(String(v))) return '<a href="' + esc(v) + '" target="_blank" rel="noopener">' + (/document/.test(v) ? '📄 문서' : '📁 열기') + '</a>'
     return esc(v)
   }
+  function yearAfter(s, dd) { if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return ''; return new Date(Date.UTC(+s.slice(0, 4) + 1, +s.slice(5, 7) - 1, +s.slice(8, 10) + dd)).toISOString().slice(0, 10) }
   function bc(x) { return esc(String(x).replace(/[\s()]/g, '')) }
   function today() { return nowKst().slice(0, 10) }
   function thisMonth() { return nowKst().slice(0, 7) }
@@ -648,9 +649,9 @@
   // 탭별 입력 칸(머리글 중 이것만 보이고, 나머지 칸은 있는 값을 그대로 둔다). 고르기 값은 「목록」 탭 · 고객명은 「고객」 탭에서.
   var FORM = {
     '일정': ['캘린더', '날짜', '시작', '끝', '고객명', '담당 영업', '유형', '내용', '장소', '상태', '메모'],
-    '고객': ['고객명', '업종', '세부 업종', '지역', '담당 영업', '고객 담당자', '연락처', '메모'],
+    '고객': ['고객명', '업종', '세부 업종', '지역', '담당 영업', '고객 담당자', '연락처', '검수일', '메모'],
     '계약': ['고객명', '계약명', '제품', '계약금액(원)', '인건비(원)', 'H/W(원)', '계약일', '검수일', '무상 종료일', '계약 종료일', '유지보수 금액(원/년)', '청구 주기', '다음 수금일', '납품사', '계약 규모', '매입금액(원)', '메모'],
-    '유지보수': ['고객명', '유지보수 계약명', '제품', '연도', '금액(원/년)', '전년 금액(원)', '매입금액(원)', '계약사', '자동연장', '계약일', '시작일', '종료일', '엔지니어', '조건', '청구 주기', '계산서 메일', '발행 방법', '상태', '메모'],
+    '유지보수': ['고객명', '유지보수 계약명', '제품', '연도', '금액(원/년)', '전년 금액(원)', '매입금액(원)', '계약사', '자동연장', '계약일', '검수일', '시작일', '종료일', '엔지니어', '조건', '청구 주기', '계산서 메일', '발행 방법', '상태', '메모'],
     '수금': ['고객명', '건명', '회차', '금액(원)', '청구 예정일', '수금일', '상태'],
     '영업활동': ['날짜', '고객명', '담당 영업', '유형', '내용', '다음 할 일'],
     '이슈': ['등록일', '고객명', '이슈', '구분', '담당', '상태'],
@@ -693,24 +694,32 @@
             : WIDE.test(h) ? '<textarea id="' + id + '" rows="' + (/^(진행 상황|요청 내용|조치|메모)$/.test(h) ? 3 : 2) + '">' + esc(v) + '</textarea>'
             : '<input id="' + id + '" type="' + type + '"' + (o ? ' list="l' + i + '"' : '') + (type === 'number' ? ' inputmode="numeric" step="1"' : '') + ' value="' + esc(v) + '" autocomplete="off">' +
               (o ? '<datalist id="l' + i + '">' + o.slice(0, 400).map(function (x) { return '<option value="' + esc(x) + '">' }).join('') + '</datalist>' : '')
-          return '<div class="fld' + (WIDE.test(h) ? ' full' : '') + '"><label for="' + id + '">' + esc(h) + (tab === '계약' && h === '무상 종료일' ? ' <small>(계약 종료일 + 1년으로 저절로 — 직접 고쳐도 돼요)</small>' : '') + (h === '고객명' && tab !== '고객' ? ' <small>(고객 탭 이름에서 고르기)</small>' : '') + '</label>' + input + '</div>'
+          return '<div class="fld' + (WIDE.test(h) ? ' full' : '') + '"><label for="' + id + '">' + esc(h) + (tab === '계약' && h === '무상 종료일' ? ' <small>(검수일 → 계약 종료일 → 계약일 순으로 1년 저절로 — 직접 고쳐도 돼요)</small>' : h === '검수일' ? ' <small>(선택 — 있으면 무상 기간은 이 날부터 1년)</small>' : '') + (h === '고객명' && tab !== '고객' ? ' <small>(고객 탭 이름에서 고르기)</small>' : '') + '</label>' + input + '</div>'
         }).join('') + '</div>' +
         '<div class="row"><button id="fCancel">취소</button><button class="primary" id="fSave">' + (r ? '고친 내용 저장' : '저장') + '</button></div></div>'
       document.body.appendChild(d)
       if (tab === '계약') {  // 무상 종료일 — 계약 종료일이 있으면 그 다음 날부터 1년, 없으면 계약일부터 1년. 비어 있거나 저절로 넣은 값일 때만 바꾼다(손으로 고친 값은 그대로)
-        var ci = fields.indexOf('계약일'), ei = fields.indexOf('계약 종료일'), fi = fields.indexOf('무상 종료일'), auto = ''
-        var calc = function () {
-          var e = ei >= 0 ? $('#f' + ei, d).value : '', c0 = ci >= 0 ? $('#f' + ci, d).value : ''
-          var base = e || c0; if (!/^\d{4}-\d{2}-\d{2}$/.test(base)) return ''
-          var y = +base.slice(0, 4) + 1, t = new Date(Date.UTC(y, +base.slice(5, 7) - 1, +base.slice(8, 10) - (e ? 0 : 1)))
-          return t.toISOString().slice(0, 10)
+        var ci = fields.indexOf('계약일'), ei = fields.indexOf('계약 종료일'), fi = fields.indexOf('무상 종료일'), gi = fields.indexOf('검수일'), auto = ''
+        var calc = function () {  // 검수일(그날부터 1년) → 계약 종료일(다음 날부터 1년) → 계약일(그날부터 1년)
+          var g = gi >= 0 ? $('#f' + gi, d).value : '', e = ei >= 0 ? $('#f' + ei, d).value : '', c0 = ci >= 0 ? $('#f' + ci, d).value : ''
+          return g ? yearAfter(g, -1) : e ? yearAfter(e, 0) : c0 ? yearAfter(c0, -1) : ''
         }
         if (fi >= 0) {
           var fx = $('#f' + fi, d)
           var upd = function () { if (fx.value === '' || fx.value === auto) { auto = calc(); fx.value = auto } }
           ;[ci, ei].forEach(function (k) { if (k >= 0) $('#f' + k, d).addEventListener('change', upd) })
+          if (gi >= 0) $('#f' + gi, d).addEventListener('change', function () { if (this.value) { auto = calc(); fx.value = auto } else upd() })  // 검수일을 넣으면 그 기준이 먼저
           if (!r) upd()
         }
+      }
+      if (tab === '유지보수') {  // 무상 줄 — 검수일을 넣으면 시작일 = 검수일, 종료일 = 검수일부터 1년(비어 있거나 저절로 넣은 값일 때만)
+        var g2 = fields.indexOf('검수일'), s2 = fields.indexOf('시작일'), e2 = fields.indexOf('종료일'), st2 = fields.indexOf('상태'), a2 = { s: '', e: '' }
+        if (g2 >= 0) $('#f' + g2, d).addEventListener('change', function () {
+          var g = this.value; if (!g || (st2 >= 0 && $('#f' + st2, d).value !== '무상')) return
+          var S = $('#f' + s2, d), E = $('#f' + e2, d)
+          if (S.value === '' || S.value === a2.s) S.value = a2.s = g
+          if (E.value === '' || E.value === a2.e || (r && r['상태'] === '무상')) E.value = a2.e = yearAfter(g, -1)
+        })
       }
       if (tab === '영업기회') {  // 단계를 바꾸면 확률도 단계표 값으로
         var si = fields.indexOf('단계'), pi = fields.indexOf('확률(%)')
@@ -756,6 +765,20 @@
           var crow = L._custHead.map(function (h) { var v = h in upd ? upd[h] : (cr[h] == null ? '' : cr[h]); return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v })
           return api('/values/' + rng('고객', 'A' + cr._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [crow] } }).then(function () {
             append('변경기록', [nowKst(), auth.me.name + '(화면)', '고객', cr._row, '고침(CS 기록에서): ' + Object.keys(upd).map(function (k) { return k + '=' + upd[k] }).join(' · ').slice(0, 300)]).catch(function () {}); lists = null; return n })
+        })
+        // 계약의 무상 종료일이 바뀌면 그 고객의 「무상」 유지보수 줄 종료일(과 검수일)도 맞춘다
+        if (tab === '계약' && got['무상 종료일'] && (!r || String(r['무상 종료일'] || '') !== String(got['무상 종료일']))) save = save.then(function (n) {
+          return readTab('유지보수').then(function (t) {
+            var hit = t.rows.filter(function (x) { return x['고객명'] === got['고객명'] && x['상태'] === '무상' })
+            return Promise.all(hit.map(function (x) {
+              var upd = { '종료일': got['무상 종료일'] }; if (got['검수일'] && t.head.indexOf('검수일') >= 0) { upd['검수일'] = got['검수일']; upd['시작일'] = got['검수일'] }
+              var row = t.head.map(function (h) { var v = h in upd ? upd[h] : (x[h] == null ? '' : x[h]); return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v })
+              return api('/values/' + rng('유지보수', 'A' + x._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [row] } }).then(function () {
+                append('변경기록', [nowKst(), auth.me.name + '(화면)', '유지보수', x._row, '고침(계약 무상 종료일에서): ' + Object.keys(upd).map(function (k) { return k + '=' + upd[k] }).join(' · ')]).catch(function () {})
+                toast('유지보수 ' + x._row + '행 무상 기간도 ' + got['무상 종료일'] + '까지로 맞췄어요')
+              })
+            }))
+          }).then(function () { return n }, function () { return n })
         })
         if (newCust && (tab === '영업기회' || tab === '지원이력')) save = save.then(function (n) {
           var cv = tab === '지원이력' ? { '고객명': got['고객명'], '고객 담당자': got['요청자'] ? got['요청자'] + '(CS)' : '', '최근 CS': [got['날짜'], got['유형'], String(got['요청 내용'] || '').slice(0, 60)].filter(Boolean).join(' · '), '메모': 'CS 기록에서 등록', '등록일': toSerial(today()) }
