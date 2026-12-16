@@ -466,8 +466,16 @@
       }
       if (tab === '영업기회') extra = '<select id="ost"><option value="open">영업 진행 중</option><option value="">전체</option>' + ORDER.slice().reverse().map(function (s) { return '<option>' + esc(s) + '</option>' }).join('') + '</select>'
       if (tab === '지원이력') extra = '<select id="cst"><option value="">전체</option><option value="open">안 끝난 것(접수 · 처리 중 · 보류)</option><option>완료</option></select>'
-      if (tab === '유지보수' || tab === '고객') extra = '<div class="filters"><select id="mst">' + [['live', '유지보수 중 (계약 중 · 갱신 필요)'], ['', '전체']].concat(MRANK.map(function (s) { return [s, s] }))
+      var IND = function (r) { var x = String(r['업종'] || '').trim(); return !x || x === '미분류' ? '기타' : x }
+      var SUB = function (r) { var x = String(r['세부 업종'] || '').trim(); return !x || x === '확인 필요' ? '기타' : x }
+      if (tab === '고객') {
+        var cnt = {}; rows.forEach(function (r) { cnt[IND(r)] = (cnt[IND(r)] || 0) + 1 })
+        var inds = Object.keys(cnt).sort(function (a, b) { return a === '기타' ? 1 : b === '기타' ? -1 : cnt[b] - cnt[a] })
+        extra += '<select id="ind"><option value="">업종 전체</option>' + inds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + cnt[k] + ')</option>' }).join('') + '</select><select id="sub" disabled><option value="">세부 업종 전체</option></select>'
+      }
+      if (tab === '유지보수' || tab === '고객') extra += '<div class="filters"><select id="mst">' + [['live', '유지보수 중 (계약 중 · 갱신 필요)'], ['', '전체']].concat(MRANK.map(function (s) { return [s, s] }))
         .map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === (tab === '고객' ? '' : 'live') ? ' selected' : '') + '>' + (tab === '고객' && o[0] ? '유지보수 · ' : '') + esc(o[1]) + '</option>' }).join('') + '</select></div>'
+      extra = extra.replace(/<select\b[\s\S]*?<\/select>/g, function (s) { return '<span class="selw">' + s + '</span>' })
       main.innerHTML = '<div class="list"><div class="tools"><input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra +
         (FORM[tab] ? '<button class="primary addbtn" id="addRow">＋ ' + esc(ADDLABEL[tab] || '새로 입력') + '</button>' : '') + '</div><div id="sum"></div><div id="cards"></div></div>'
       var draw = function () {
@@ -483,6 +491,17 @@
         if (tab === '수금') {
           var m = $('#month').value
           if (m) xs = xs.filter(function (r) { return String(r['청구 예정일']).slice(0, 7) === m })
+        }
+        if (tab === '고객') {
+          var iv = $('#ind').value, sv = $('#sub').value, subEl = $('#sub')
+          if (iv) {
+            var sc = {}; xs.filter(function (r) { return IND(r) === iv }).forEach(function (r) { sc[SUB(r)] = (sc[SUB(r)] || 0) + 1 })
+            var subs = Object.keys(sc).sort(function (a, b) { return a === '기타' ? 1 : b === '기타' ? -1 : sc[b] - sc[a] })
+            if (subs.indexOf(sv) < 0) sv = ''
+            subEl.innerHTML = '<option value="">세부 업종 전체</option>' + subs.map(function (k) { return '<option value="' + esc(k) + '"' + (k === sv ? ' selected' : '') + '>' + esc(k) + ' (' + sc[k] + ')</option>' }).join('')
+            subEl.disabled = false
+            xs = xs.filter(function (r) { return IND(r) === iv && (!sv || SUB(r) === sv) })
+          } else { subEl.innerHTML = '<option value="">세부 업종 전체</option>'; subEl.disabled = true }
         }
         if (tab === '영업기회') { var os = $('#ost').value; xs = xs.filter(function (r) { return os === 'open' ? OPEN.indexOf(r['단계']) >= 0 : !os || r['단계'] === os }) }
         if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs }) }
@@ -522,7 +541,7 @@
             .map(function (h) { return '<dt>' + esc(h.replace(/\(.*\)$/, '')) + '</dt><dd>' + val(h, r[h]) + '</dd>' }).join('') + '</dl></div>'
         }).join('') + (xs.length > 300 ? '<p class="muted">앞 300건만 보여요 — 찾기로 좁혀 주세요.</p>' : '') || '<p class="muted">없어요.</p>'
       }
-      Array.prototype.forEach.call(main.querySelectorAll('#find, .filters input, .filters select'), function (el) { el.oninput = draw; el.onchange = draw })
+      Array.prototype.forEach.call(main.querySelectorAll('#find, .filters input, .filters select, .tools select'), function (el) { el.oninput = draw; el.onchange = draw })
       var preset = function (d) { return tab === '일정' ? { '캘린더': calKind === 'CS' ? 'CS' : '영업', '날짜': d || today() } : null }
       if ($('#addRow')) $('#addRow').onclick = function () { openForm(tab, t.head, null, preset()) }
       if (tab === '일정') {
