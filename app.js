@@ -434,7 +434,12 @@
   function sumOf(xs, k) { return xs.reduce(function (s, r) { return s + (Number(r[k]) || 0) }, 0) }
   function showTab(tab) {
     // 영업기회는 단계표(「단계」 탭)도 함께 읽어 진행 중 합계 · 정렬을 단계표대로(단계 이름을 코드에 박지 않음)
-    var load = tab === '영업기회' ? readMany(['영업기회', '단계']).then(function (d) { var t = d['영업기회']; t.stages = d['단계'].rows; return t }) : readTab(tab)
+    var load = tab === '영업기회' ? readMany(['영업기회', '단계']).then(function (d) { var t = d['영업기회']; t.stages = d['단계'].rows; return t })
+      : tab === '고객' ? readMany(['고객', '유지보수']).then(function (d) {  // (고객마다 유지보수 상태 — 계약 중 > 갱신 필요 > 유지보수 전 > 무상 > 미계약 > 해지)
+        var t = d['고객'], best = {}
+        d['유지보수'].rows.forEach(function (r) { var k = r['고객명'], s = r['상태'] || '미계약'; if (!best[k] || MRANK.indexOf(s) < MRANK.indexOf(best[k])) best[k] = s })
+        t.rows.forEach(function (r) { r._m = best[r['고객명']] || '미계약' }); return t })
+      : readTab(tab)
     load.then(function (t) {
       var st = (t.stages || []).slice().sort(function (a, b) { return Number(a['순서']) - Number(b['순서']) })
       var OPEN = st.filter(function (x) { return x['구분'] === '영업' }).map(function (x) { return x['단계'] })
@@ -457,7 +462,8 @@
         extra = '<div class="filters"><select id="month"><option value="">전체 기간</option>' + ms.map(function (m) { return '<option' + (m === cur ? ' selected' : '') + '>' + m + '</option>' }).join('') + '</select>' +
           '<label><input type="checkbox" id="undone"> 발행 전만</label></div>'
       }
-      if (tab === '유지보수') extra = '<div class="filters"><label><input type="checkbox" id="live" checked> 유지보수 중만(계약 중 · 갱신 필요)</label></div>'
+      if (tab === '유지보수' || tab === '고객') extra = '<div class="filters"><select id="mst">' + [['live', '유지보수 중(계약 중 · 갱신 필요)'], ['', '전체']].concat(MRANK.map(function (s) { return [s, s] }))
+        .map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === (tab === '고객' ? '' : 'live') ? ' selected' : '') + '>' + (tab === '고객' && o[0] ? '유지보수 · ' : '') + esc(o[1]) + '</option>' }).join('') + '</select></div>'
       main.innerHTML = '<div class="list">' + (FORM[tab] ? '<button class="primary addbtn" id="addRow">＋ ' + esc(ADDLABEL[tab] || '새로 입력') + '</button>' : '') +
         '<input id="find" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra + '<div id="sum"></div><div id="cards"></div></div>'
       var draw = function () {
@@ -474,7 +480,11 @@
           var m = $('#month').value
           if (m) xs = xs.filter(function (r) { return String(r['청구 예정일']).slice(0, 7) === m })
         }
-        if (tab === '유지보수' && $('#live').checked) xs = xs.filter(LIVE)
+        if (tab === '유지보수' || tab === '고객') {
+          var ms = $('#mst').value, st = function (r) { return tab === '고객' ? r._m : (r['상태'] || '미계약') }
+          if (ms === 'live') xs = xs.filter(function (r) { return /^(계약 중|갱신 필요)$/.test(st(r)) })
+          else if (ms) xs = xs.filter(function (r) { return st(r) === ms })
+        }
         var sum = xs.length + '건'
         if (tab === '영업기회') {
           var op = xs.filter(function (r) { return OPEN.indexOf(r['단계']) >= 0 })
@@ -494,7 +504,7 @@
         var tt = TITLE[tab] || [t.head[0], t.head[1]]
         var lastDay = ''
         $('#cards').innerHTML = xs.slice(0, 300).map(function (r) {
-          var badge = r['단계'] || r['상태'] || r['유형'] || ''
+          var badge = r['단계'] || r['상태'] || r['유형'] || r._m || ''
           var day = ''
           if (tab === '일정' && r['날짜'] !== lastDay) { lastDay = r['날짜']; day = '<div class="day">' + esc(dayLabel(r['날짜'])) + '</div>' }
           var head = tab === '일정' ? esc([r['시작'], r['끝']].filter(Boolean).join('–') || '종일') + ' · <b>' + esc(r['고객명'] || r['유형'] || '') + '</b>' : '<b>' + esc(r[tt[0]]) + '</b>'
@@ -543,6 +553,7 @@
     }
     return h + '</div>'
   }
+  var MRANK = ['계약 중', '갱신 필요', '유지보수 전', '무상', '미계약', '해지(이전 계약)']
   function LIVE(r) { return r['상태'] === '계약 중' || r['상태'] === '갱신 필요' ? 1 : 0 }
   function dayLabel(d) {
     var x = new Date(String(d) + 'T00:00:00'); if (isNaN(x)) return String(d)

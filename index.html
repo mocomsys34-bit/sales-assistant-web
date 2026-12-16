@@ -63,6 +63,15 @@
   footer { display: flex; gap: 6px; align-items: flex-end; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line) }
   footer[hidden] { display: none } footer textarea { resize: none; max-height: 140px } footer button { flex: none; white-space: nowrap }
   .list input { margin-bottom: 8px } #sum { font-size: 14px; margin: 0 2px 10px; font-weight: 600 } #sum .muted { font-weight: 400 }
+  /* PC — 넓은 화면은 넓게: 카드를 여러 줄로, 달력 · 표도 크게 */
+  @media (min-width: 1100px) {
+    #app { max-width: 1680px }
+    #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; align-items: start }
+    #cards .rec { margin-bottom: 0 } #cards .day, #cards > p, #cards .calhead, #cards .grid { grid-column: 1 / -1 }
+    #cards .grid .cd { min-height: 110px } #cards .grid .ev { font-size: 12.5px }
+    .list > .addbtn, .list > #find { max-width: 720px } .seg { max-width: 720px }
+    .bubble { max-width: min(86%, 760px) } #composer { max-width: 960px; width: 100%; margin-left: auto; margin-right: auto }
+  }
   .rec { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px }
   .rec .h { display: flex; align-items: center; gap: 8px } .rec .t { color: var(--ink); margin: 2px 0 6px }
   .rec dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 13px } .rec dt { color: var(--muted) } .rec dd { margin: 0; white-space: pre-wrap; word-break: break-word }
