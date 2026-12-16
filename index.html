@@ -68,7 +68,7 @@
   .tools #find { flex: 1 1 220px; margin: 0; height: 42px; padding: 0 14px 0 36px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b7385' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") no-repeat 13px center }
   .tools #find:focus, .tools select:focus, .form input:focus, .form select:focus, .form textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,94,255,.12) }
   .tools select { height: 42px; flex: 0 0 auto; width: auto; min-width: 180px; max-width: 100%; font: inherit; padding: 0 34px 0 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); -webkit-appearance: none; appearance: none; background: #fff }
-  .selw { position: relative; display: inline-flex; flex: 0 0 auto; max-width: 100% } .selw select { flex: 1 1 auto; -webkit-appearance: none; appearance: none; padding-right: 34px !important }
+  .selw { position: relative; display: inline-flex; flex: 0 0 auto; max-width: 100% } .selw select { flex: 1 1 auto; -webkit-appearance: none; appearance: none; padding-right: 36px !important; field-sizing: content; min-width: 160px }
   .selw::after { content: ''; position: absolute; right: 13px; top: 50%; width: 7px; height: 7px; margin-top: -6px; border-right: 2px solid #4a5468; border-bottom: 2px solid #4a5468; transform: rotate(45deg); pointer-events: none }
   .tools select:disabled { color: #a3aab8; background-color: #f6f7fa } .selw:has(select:disabled)::after { border-color: #c2c8d3 }
   .tools .addbtn { order: -1; flex: 1 1 100%; height: 44px; margin: 0; border-radius: 10px }
