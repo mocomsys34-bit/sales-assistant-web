@@ -519,9 +519,9 @@
         }
         if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs }) }
         if (tab === '유지보수' || tab === '고객') {
-          var ms = $('#mst').value, st = function (r) { return tab === '고객' ? r._m : (r._s || r['상태'] || '미계약') }
-          if (ms === 'live') xs = xs.filter(function (r) { return /^(계약 중|만료 임박|기간 만료)$/.test(st(r)) || (r['상태'] === '계약 중') })
-          else if (ms) xs = xs.filter(function (r) { return st(r) === ms })
+          var ms = $('#mst').value, mstat = function (r) { return tab === '고객' ? r._m : (r._s || r['상태'] || '미계약') }
+          if (ms === 'live') xs = xs.filter(function (r) { return /^(계약 중|만료 임박|기간 만료)$/.test(mstat(r)) || (r['상태'] === '계약 중') })
+          else if (ms) xs = xs.filter(function (r) { return mstat(r) === ms })
         }
         var sum = xs.length + '건'
         if (tab === '영업기회') {
@@ -707,7 +707,7 @@
   var FORM = {
     '일정': ['캘린더', '날짜', '시작', '끝', '고객명', '담당 영업', '유형', '내용', '장소', '상태', '메모'],
     '고객': ['고객명', '업종', '세부 업종', '지역', '담당 영업', '고객 담당자', '연락처', '검수일', '메모'],
-    '계약': ['고객명', '계약명', '제품', '계약금액(원)', '인건비(원)', 'H/W(원)', '계약일', '검수일', '무상 종료일', '계약 종료일', '유지보수 금액(원/년)', '청구 주기', '다음 수금일', '납품사', '계약 규모', '매입금액(원)', '메모'],
+    '계약': ['고객명', '계약명', '제품', '계약금액(원)', '인건비(원)', 'H/W(원)', '계약일', '계약 종료일', '검수일', '무상 종료일', '유지보수 금액(원/년)', '청구 주기', '다음 수금일', '납품사', '계약 규모', '매입금액(원)', '메모'],
     '유지보수': ['고객명', '유지보수 계약명', '제품', '연도', '금액(원/년)', '전년 금액(원)', '매입금액(원)', '계약사', '자동연장', '계약일', '검수일', '시작일', '종료일', '엔지니어', '조건', '청구 주기', '계산서 메일', '발행 방법', '상태', '메모'],
     '수금': ['고객명', '건명', '회차', '금액(원)', '청구 예정일', '수금일', '상태'],
     '영업활동': ['날짜', '고객명', '담당 영업', '유형', '내용', '다음 할 일'],
@@ -753,7 +753,7 @@
             : WIDE.test(h) ? '<textarea id="' + id + '" rows="' + (/^(진행 상황|요청 내용|조치|메모)$/.test(h) ? 3 : 2) + '">' + esc(v) + '</textarea>'
             : '<input id="' + id + '" type="' + type + '"' + (o ? ' list="l' + i + '"' : '') + (type === 'number' ? ' inputmode="numeric" step="1"' : '') + ' value="' + esc(v) + '" autocomplete="off">' +
               (o ? '<datalist id="l' + i + '">' + o.slice(0, 400).map(function (x) { return '<option value="' + esc(x) + '">' }).join('') + '</datalist>' : '')
-          return '<div class="fld' + (WIDE.test(h) ? ' full' : '') + '"><label for="' + id + '">' + esc(tab === '영업기회' && h === '단계' ? '등급(단계)' : tab === '영업기회' && h === '금액(원)' ? '매출(원)' : tab === '영업기회' && h === '예상 계약월' ? '계약 시기(예정)' : h) + (tab === '영업기회' && h === '단계' ? ' <small>(D 30% · C 50% · B 80% · A 계약 확실)</small>' : '') + (tab === '계약' && h === '무상 종료일' ? ' <small>(검수일 → 계약 종료일 → 계약일 순으로 1년 저절로 — 직접 고쳐도 돼요)</small>' : h === '검수일' ? ' <small>(선택 — 있으면 무상 기간은 이 날부터 1년)</small>' : '') + (h === '고객명' && tab !== '고객' ? ' <small>(고객 탭 이름에서 고르기)</small>' : '') + '</label>' + input + '</div>'
+          return '<div class="fld' + (WIDE.test(h) ? ' full' : '') + '"><label for="' + id + '">' + esc(tab === '영업기회' && h === '단계' ? '등급(단계)' : tab === '영업기회' && h === '금액(원)' ? '매출(원)' : tab === '영업기회' && h === '예상 계약월' ? '계약 시기(예정)' : h) + (tab === '영업기회' && h === '단계' ? ' <small>(D 30% · C 50% · B 80% · A 계약 확실)</small>' : '') + (tab === '계약' && h === '계약 종료일' ? ' <small class="req">*필수</small>' : '') + (tab === '계약' && h === '무상 종료일' ? ' <small>(검수일 → 계약 종료일 → 계약일 순으로 1년 저절로 — 직접 고쳐도 돼요)</small>' : h === '검수일' ? ' <small>(선택 — 있으면 무상 기간은 이 날부터 1년)</small>' : '') + (h === '고객명' && tab !== '고객' ? ' <small>(고객 탭 이름에서 고르기)</small>' : '') + '</label>' + input + '</div>'
         }).join('') + '</div>' +
         (extra.note ? '<p class="hint">' + esc(extra.note) + '</p>' : '') +
         '<div class="row">' + (extra.back ? '<button id="fBack" class="left">← 영업기회로 돌아가기</button>' : '') + (tab === '영업기회' ? '<button id="toK" class="left">계약으로 전환 →</button>' : '') +
@@ -825,6 +825,7 @@
         if (tab === '영업기회' && head.indexOf('등급') >= 0) got['등급'] = got['단계']
         var need = tab === '고객' ? '고객명' : (tab === '일정' ? '날짜' : '고객명')
         if (!got[need]) { toast(need + '을(를) 넣어 주세요'); return }
+        if (tab === '계약' && !r && fields.indexOf('계약 종료일') >= 0 && !got['계약 종료일']) { toast('계약 종료일을 넣어 주세요(필수)'); $('#f' + fields.indexOf('계약 종료일'), d).focus(); return }
         if (tab === '일정' && !got['내용'] && !got['고객명']) { toast('고객명이나 내용을 넣어 주세요'); return }
         var newCust = got['고객명'] && tab !== '고객' && L['고객'].indexOf(got['고객명']) < 0
         if (newCust && tab === '지원이력') { if (!confirm('「' + got['고객명'] + '」은 고객 탭에 없는 업체예요.\n고객 탭에도 새 고객으로 등록하고 저장할까요?')) return }
