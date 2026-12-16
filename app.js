@@ -93,7 +93,14 @@
     return fetch(API + sheetId() + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined })
       .then(function (r) {
         if (r.status === 401) { auth = null; localStorage.removeItem(K.auth); gate('로그인 시간이 지났어요 — 다시 로그인해 주세요.'); throw new Error('auth') }
-        if (r.status === 403 || r.status === 404) { noAccess(); throw new Error('access') }
+        if (r.status === 403 || r.status === 404) {
+          return r.json().catch(function () { return {} }).then(function (j) {
+            var e = (j && j.error) || {}, why = String(e.status || '') + ' ' + String(e.message || '') + ' ' + JSON.stringify(e.details || '')
+            if (/SCOPE_INSUFFICIENT|insufficient.*scope/i.test(why) || (auth.scope && auth.scope.indexOf('/auth/spreadsheets') < 0)) noAccess('scope')
+            else noAccess(r.status === 404 ? 'missing' : '', e.message)
+            throw new Error('access')
+          })
+        }
         if (!r.ok) throw new Error('시트가 답하지 않았어요(' + r.status + ')')
         return r.json()
       })
@@ -153,20 +160,28 @@
       '<button class="primary" id="login">Google 계정으로 로그인</button>' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + '</div>'
     $('#login').onclick = signIn
   }
-  function askSheet(msg) {
+  function askSheet(msg, relog) {
     stopTimer()
     app.innerHTML = '<div class="gate"><div class="logo">📗</div><h1>어느 시트를 쓸까요?</h1>' +
       '<p>영업 관리 구글 시트의 주소를 붙여 넣어 주세요. 이 기기에 기억합니다.</p>' +
       '<input id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/…" autocomplete="off">' +
-      '<button class="primary" id="useSheet">이 시트 쓰기</button>' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + '</div>'
+      '<button class="primary" id="useSheet">이 시트 쓰기</button>' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
+      (relog ? '<p><button id="relog">다른 계정으로 다시 로그인</button></p>' : '') + '</div>'
+    if (relog) $('#relog').onclick = function () { localStorage.removeItem(K.auth); auth = null; client = null; redirectSignIn() }
     $('#useSheet').onclick = function () {
       var id = idFrom($('#sheetUrl').value)
       if (!id) return askSheet('시트 주소가 아니에요 — docs.google.com/spreadsheets/d/… 로 시작하는 주소를 붙여 넣어 주세요.')
       localStorage.setItem(K.sheet, id); start()
     }
   }
-  function noAccess() {
-    askSheet((auth && auth.me ? auth.me.name + ' 계정으로는' : '이 계정으로는') + ' 이 시트를 열 수 없어요 — 시트 주인에게 공유(편집자)를 부탁하거나 다른 시트 주소를 넣어 주세요.')
+  function noAccess(kind, detail) {
+    var who = auth && auth.me ? auth.me.name + '(' + auth.me.email + ')' : '이 계정'
+    if (kind === 'scope') {  // (구글 로그인 창에서 「시트 보기 · 수정」 체크를 끄면 — 공유와 상관없이 막힘)
+      localStorage.removeItem(K.auth); auth = null
+      return gate('로그인할 때 「Google Sheets 스프레드시트 보기, 수정…」 체크가 꺼져 있었어요. 다시 로그인하면서 모든 항목을 체크해 주세요.')
+    }
+    askSheet(who + ' 계정으로는 이 시트를 열 수 없어요' + (kind === 'missing' ? '(시트를 찾지 못함)' : '') +
+      ' — 시트 주인에게 공유(편집자)를 부탁하거나 다른 시트 주소를 넣어 주세요.' + (detail ? ' [구글: ' + detail + ']' : ''), true)
   }
   function shell() {
     app.innerHTML =
@@ -433,7 +448,9 @@
       if (tab === '수금') rows.sort(function (a, b) { return String(a['청구 예정일']).localeCompare(String(b['청구 예정일'])) })
       var main = $('#main')
       var extra = ''
-      if (tab === '일정') extra = '<div class="filters"><label><input type="checkbox" id="mine" checked> 내 일정만</label><label><input type="checkbox" id="past"> 지난 일정도</label></div>'
+      if (tab === '일정') extra = '<div class="seg" id="cal">' + ['영업', 'CS', '전체'].map(function (k) { return '<button data-k="' + k + '"' + (k === calKind ? ' class="on"' : '') + '>' + (k === '전체' ? '전체' : k + ' 캘린더') + '</button>' }).join('') + '</div>' +
+        '<div class="filters"><span class="seg small" id="calMode"><button data-m="list"' + (calMode === 'list' ? ' class="on"' : '') + '>목록</button><button data-m="month"' + (calMode === 'month' ? ' class="on"' : '') + '>달력</button></span>' +
+        '<label><input type="checkbox" id="mine" checked> 내 일정만</label><label class="pastOpt"><input type="checkbox" id="past"> 지난 일정도</label></div>'
       if (tab === '수금') {
         var months = {}; rows.forEach(function (r) { var m = String(r['청구 예정일']).slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) months[m] = 1 })
         var ms = Object.keys(months).sort(); var cur = months[thisMonth()] ? thisMonth() : (ms[ms.length - 1] || '')
@@ -447,7 +464,10 @@
         var f = $('#find').value.replace(/\s+/g, '').toLowerCase()
         var xs = rows.filter(function (r) { return !f || t.head.some(function (h) { return String(r[h] || '').replace(/\s+/g, '').toLowerCase().indexOf(f) >= 0 }) })
         if (tab === '일정') {
+          if (calKind !== '전체') xs = xs.filter(function (r) { return (r['캘린더'] === 'CS' ? 'CS' : '영업') === calKind })
           if ($('#mine').checked) xs = xs.filter(function (r) { return !r['담당 영업'] || r['담당 영업'] === auth.me.name })
+          $('.pastOpt').hidden = calMode === 'month'
+          if (calMode === 'month') { $('#sum').innerHTML = ''; $('#cards').innerHTML = monthGrid(xs); return }
           if (!$('#past').checked) xs = xs.filter(function (r) { return String(r['날짜']) >= today() })
         }
         if (tab === '수금') {
@@ -484,14 +504,44 @@
         }).join('') + (xs.length > 300 ? '<p class="muted">앞 300건만 보여요 — 찾기로 좁혀 주세요.</p>' : '') || '<p class="muted">없어요.</p>'
       }
       Array.prototype.forEach.call(main.querySelectorAll('#find, .filters input, .filters select'), function (el) { el.oninput = draw; el.onchange = draw })
-      if ($('#addRow')) $('#addRow').onclick = function () { openForm(tab, t.head, null) }
+      var preset = function (d) { return tab === '일정' ? { '캘린더': calKind === 'CS' ? 'CS' : '영업', '날짜': d || today() } : null }
+      if ($('#addRow')) $('#addRow').onclick = function () { openForm(tab, t.head, null, preset()) }
+      if (tab === '일정') {
+        $('#cal').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; calKind = b.getAttribute('data-k'); localStorage.setItem('sa.calKind', calKind)
+          Array.prototype.forEach.call($('#cal').children, function (x) { x.classList.toggle('on', x === b) }); draw() }
+        $('#calMode').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; calMode = b.getAttribute('data-m'); localStorage.setItem('sa.calMode', calMode)
+          Array.prototype.forEach.call($('#calMode').children, function (x) { x.classList.toggle('on', x === b) }); draw() }
+      }
       $('#cards').onclick = function (e) {
-        var c = e.target.closest('.rec.edit'); if (!c || e.target.closest('a')) return
+        var nav = e.target.closest('[data-mon]'); if (nav) { calMonth = nav.getAttribute('data-mon'); draw(); return }
+        var dd = e.target.closest('.cd[data-day]'); if (dd && !e.target.closest('.ev')) { openForm(tab, t.head, null, preset(dd.getAttribute('data-day'))); return }
+        var c = e.target.closest('.rec.edit, .ev'); if (!c || e.target.closest('a')) return
         var r = rows.filter(function (x) { return String(x._row) === c.getAttribute('data-row') })[0]
         if (r) openForm(tab, t.head, r)
       }
       draw()
     }, function (e) { if (e.message !== 'auth' && e.message !== 'access') $('#main').innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
+  }
+  // 일정 달력 — 한 달 칸(월요일 시작), 칸을 누르면 그날로 새 일정, 일정을 누르면 고치기
+  var calKind = localStorage.getItem('sa.calKind') || '영업', calMode = localStorage.getItem('sa.calMode') || 'list', calMonth = ''
+  function monthGrid(xs) {
+    var ym = calMonth || thisMonth(), y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7))
+    var first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7
+    var pad = function (n) { return (n < 10 ? '0' : '') + n }
+    var shift = function (k) { var d = new Date(y, m - 1 + k, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) }
+    var by = {}; xs.forEach(function (r) { var d = String(r['날짜']); if (d.slice(0, 7) === ym) (by[d] = by[d] || []).push(r) })
+    var h = '<div class="calhead"><button data-mon="' + shift(-1) + '">‹</button><b>' + y + '년 ' + m + '월</b><button data-mon="' + shift(1) + '">›</button>' +
+      (ym !== thisMonth() ? '<button data-mon="' + thisMonth() + '">이번 달</button>' : '') + '</div><div class="grid">' +
+      '월화수목금토일'.split('').map(function (w, i) { return '<div class="wd' + (i > 4 ? ' we' : '') + '">' + w + '</div>' }).join('')
+    for (var i = 0; i < lead; i++) h += '<div class="cd blank"></div>'
+    for (var d = 1; d <= days; d++) {
+      var key = ym + '-' + pad(d), wk = (lead + d - 1) % 7
+      h += '<div class="cd' + (key === today() ? ' today' : '') + (wk > 4 ? ' we' : '') + '" data-day="' + key + '"><span class="n">' + d + '</span>' +
+        (by[key] || []).map(function (r) {
+          return '<div class="ev ' + (r['캘린더'] === 'CS' ? 'cs' : 'sales') + (r['상태'] === '취소' ? ' off' : '') + '" data-row="' + r._row + '">' + esc((r['시작'] ? r['시작'] + ' ' : '') + (r['고객명'] || r['내용'] || r['유형'] || '')) + '</div>'
+        }).join('') + '</div>'
+    }
+    return h + '</div>'
   }
   function LIVE(r) { return r['상태'] === '계약 중' || r['상태'] === '갱신 필요' ? 1 : 0 }
   function dayLabel(d) {
@@ -503,9 +553,9 @@
   // ---------- 직접 입력 · 고치기 ----------
   // 탭별 입력 칸(머리글 중 이것만 보이고, 나머지 칸은 있는 값을 그대로 둔다). 고르기 값은 「목록」 탭 · 고객명은 「고객」 탭에서.
   var FORM = {
-    '일정': ['날짜', '시작', '끝', '고객명', '담당 영업', '유형', '내용', '장소', '상태', '메모'],
+    '일정': ['캘린더', '날짜', '시작', '끝', '고객명', '담당 영업', '유형', '내용', '장소', '상태', '메모'],
     '고객': ['고객명', '업종', '세부 업종', '지역', '담당 영업', '고객 담당자', '연락처', '메모'],
-    '계약': ['고객명', '계약명', '제품', '계약금액(원)', '계약일', '검수일', '무상 종료일', '계약 종료일', '유지보수 금액(원/년)', '청구 주기', '다음 수금일', '납품사', '계약 규모', '매입금액(원)', '메모'],
+    '계약': ['고객명', '계약명', '제품', '계약금액(원)', '인건비(원)', 'H/W(원)', '계약일', '검수일', '무상 종료일', '계약 종료일', '유지보수 금액(원/년)', '청구 주기', '다음 수금일', '납품사', '계약 규모', '매입금액(원)', '메모'],
     '유지보수': ['고객명', '유지보수 계약명', '제품', '연도', '금액(원/년)', '전년 금액(원)', '매입금액(원)', '계약사', '자동연장', '계약일', '시작일', '종료일', '엔지니어', '조건', '청구 주기', '계산서 메일', '발행 방법', '상태', '메모'],
     '수금': ['고객명', '건명', '회차', '금액(원)', '청구 예정일', '수금일', '상태'],
     '영업활동': ['날짜', '고객명', '담당 영업', '유형', '내용', '다음 할 일'],
@@ -514,7 +564,7 @@
   }
   var ADDLABEL = { '일정': '일정 등록', '고객': '고객 등록', '계약': '계약 입력', '유지보수': '유지보수 입력', '수금': '계산서 · 수금 입력', '영업활동': '활동 남기기', '이슈': '이슈 등록', '지원이력': '지원 남기기' }
   var PICK = { '업종': '업종', '세부 업종': '세부 업종', '담당 영업': '담당 영업', '담당': '담당 영업', '청구 주기': '청구 주기', '자동연장': '자동연장' }
-  var PICK_BY = { '유지보수': { '상태': '유지보수 상태' }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태' }, '이슈': { '상태': ['열림', '닫힘'] } }
+  var PICK_BY = { '유지보수': { '상태': '유지보수 상태' }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태', '캘린더': ['영업', 'CS'] }, '이슈': { '상태': ['열림', '닫힘'] } }
   var DATES = /^(날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
   var WIDE = /^(내용|메모|요청 내용|조치|이슈|조건|발행 방법|다음 할 일|계약 규모)$/
   var lists = null
@@ -526,7 +576,7 @@
       return lists
     }, function () { lists = { '고객': [] }; return lists })
   }
-  function openForm(tab, head, r) {
+  function openForm(tab, head, r, preset) {
     loadLists().then(function (L) {
       var fields = FORM[tab].filter(function (h) { return head.indexOf(h) >= 0 })
       var opts = function (h) {
@@ -537,7 +587,7 @@
       var d = document.createElement('div'); d.className = 'sheet form'
       d.innerHTML = '<div class="card"><h3>' + esc(r ? tab + ' 고치기' : (ADDLABEL[tab] || tab + ' 입력')) + '</h3>' + (r ? '<p class="file">' + esc(tab) + ' 탭 ' + r._row + '행</p>' : '') +
         fields.map(function (h, i) {
-          var v = r ? r[h] : (tab === '일정' && h === '상태' ? '예정' : (/^(담당 영업|담당)$/.test(h) ? auth.me.name : (DATES.test(h) && /^(날짜|등록일)$/.test(h) ? today() : (tab === '유지보수' && h === '연도' ? today().slice(0, 4) : ''))))
+          var v = r ? r[h] : preset && preset[h] != null ? preset[h] : (tab === '일정' && h === '상태' ? '예정' : (/^(담당 영업|담당)$/.test(h) ? auth.me.name : (DATES.test(h) && /^(날짜|등록일)$/.test(h) ? today() : (tab === '유지보수' && h === '연도' ? today().slice(0, 4) : ''))))
           var o = opts(h), id = 'f' + i
           var type = DATES.test(h) ? 'date' : (/^(시작|끝)$/.test(h) ? 'time' : (/\((원|원\/년|%)\)$/.test(h) ? 'number' : 'text'))
           var input = WIDE.test(h) ? '<textarea id="' + id + '" rows="2">' + esc(v) + '</textarea>'
