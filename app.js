@@ -29,7 +29,7 @@
   function load(k) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v && v.exp > Date.now() + 60000 ? v : null } catch (e) { return null } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
   function nowKst() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') }
-  function sheetId() { return localStorage.getItem(K.sheet) || '' }
+  function sheetId() { return localStorage.getItem(K.sheet) || CFG.sheetId || '' }
   function idFrom(s) { var m = /\/d\/([A-Za-z0-9_-]{20,})/.exec(s || ''); return m ? m[1] : (/^[A-Za-z0-9_-]{20,}$/.test(String(s || '').trim()) ? String(s).trim() : '') }
 
   // ---------- 시트 고르기(?sheet= 링크 또는 붙여 넣기) ----------
