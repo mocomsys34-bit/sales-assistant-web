@@ -565,10 +565,10 @@
   // 영업기회 — 넓은 화면에서는 표로 한눈에(영업 중인 업체 일괄)
   function oppTable(xs) {
     if (!xs.length) return '<p class="muted">없어요.</p>'
-    var C = [['고객명', '업체'], ['건명', '건명'], ['단계', '단계'], ['금액(원)', '금액'], ['확률(%)', '확률'], ['최초 컨택일', '최초 컨택'], ['예상 계약월', '예상 계약'], ['담당 영업', '담당'], ['진행 상황', '진행 상황'], ['이슈', '이슈'], ['다음 할 일', '다음 할 일'], ['수정일', '수정일']]
+    var C = [['고객명', '업체'], ['건명', '건명'], ['등급', '등급'], ['단계', '단계'], ['금액(원)', '금액'], ['확률(%)', '확률'], ['최초 컨택일', '최초 컨택'], ['예상 계약월', '예상 계약'], ['담당 영업', '담당'], ['진행 상황', '진행 상황'], ['이슈', '이슈'], ['다음 할 일', '다음 할 일'], ['수정일', '수정일']]
     return '<div class="tblwrap"><table class="tbl opp"><tr>' + C.map(function (c) { return '<th>' + c[1] + '</th>' }).join('') + '</tr>' + xs.map(function (r) {
       return '<tr data-row="' + r._row + '">' + C.map(function (c) {
-        var v = r[c[0]]; if (c[0] === '단계') return '<td><span class="badge b-' + bc(v) + '">' + esc(v) + '</span></td>'
+        var v = r[c[0]]; if (c[0] === '단계' || c[0] === '등급') return '<td><span class="badge b-' + bc(v) + '">' + esc(v) + '</span></td>'
         if (c[0] === '고객명') return '<td><b>' + esc(v) + '</b> <button class="cust" data-cust="' + esc(v) + '">›</button></td>'
         return '<td' + (/진행 상황|이슈|다음 할 일|건명/.test(c[0]) ? ' class="wrap"' : '') + '>' + (c[0] === '확률(%)' && v !== '' ? esc(v) + '%' : val(c[0], v)) + '</td>'
       }).join('') + '</tr>'
@@ -602,7 +602,7 @@
       }
       var badge = function (k) { return function (r) { return r[k] ? '<span class="badge b-' + bc(r[k]) + '">' + esc(r[k]) + '</span>' : '' } }
       var sec = function (title, add, body) { return '<section><div class="sh"><h4>' + title + '</h4>' + (add ? '<button class="mini" data-add="' + add[0] + '">＋ ' + add[1] + '</button>' : '') + '</div>' + body + '</section>' }
-      var info = c ? [['업종', [c['업종'], c['세부 업종']].filter(Boolean).join(' · ')], ['지역', c['지역']], ['담당 영업', c['담당 영업']], ['고객 담당자', c['고객 담당자']], ['연락처', c['연락처']], ['메모', c['메모']]]
+      var info = c ? [['업종', [c['업종'], c['세부 업종']].filter(Boolean).join(' · ')], ['지역', c['지역']], ['담당 영업', c['담당 영업']], ['고객 담당자', c['고객 담당자']], ['연락처', c['연락처']], ['최근 CS', c['최근 CS']], ['메모', c['메모']]]
         .filter(function (x) { return String(x[1] || '').trim() }).map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>' }).join('') : ''
       var h = '<div class="card"><div class="ctop"><div><h3>' + esc(name) + ' <span class="badge b-' + bc(best) + '">유지보수 · ' + esc(best) + '</span></h3>' +
         '<p class="file">' + (c ? '고객 탭 ' + c._row + '행' : '고객 탭에 없는 이름이에요') + '</p></div><span class="sp"></span>' +
@@ -618,7 +618,7 @@
         sec('계약 ' + K.length + '건', ['계약', '계약'], tbl('계약', K, [['계약일', '계약일', 'nw'], ['계약명', '계약명', 'wrap'], ['제품', '제품', 'wrap'], ['계약금액(원)', '금액'], ['무상 종료일', '무상 종료', 'nw']])) +
         sec('유지보수 ' + M.length + '건', ['유지보수', '유지보수'], tbl('유지보수', M, [[badge('상태'), '상태'], [function (r) { return esc(r['유지보수 계약명'] || r['제품'] || '') }, '계약명', 'wrap'], [function (r) { return esc([r['시작일'], r['종료일']].filter(Boolean).join(' ~ ')) }, '기간', 'nw'], ['금액(원/년)', '연 금액'], ['청구 주기', '청구']])) +
         sec('계산서 — ' + yr + '년 · 이후', ['수금', '계산서'], tbl('수금', BY.concat(later).sort(by('청구 예정일')), [['청구 예정일', '예정일', 'nw'], ['건명', '건명', 'wrap'], ['금액(원)', '금액'], [badge('상태'), '상태']], '올해 이후 계산서가 없어요')) +
-        sec('영업기회 ' + O.length + '건', ['영업기회', '영업기회'], tbl('영업기회', O, [[badge('단계'), '단계'], ['건명', '건명', 'wrap'], ['금액(원)', '금액'], ['최초 컨택일', '최초 컨택', 'nw'], ['진행 상황', '진행 상황', 'wrap']])) +
+        sec('영업기회 ' + O.length + '건', ['영업기회', '영업기회'], tbl('영업기회', O, [[badge('단계'), '단계'], ['등급', '등급'], ['건명', '건명', 'wrap'], ['금액(원)', '금액'], ['최초 컨택일', '최초 컨택', 'nw'], ['진행 상황', '진행 상황', 'wrap']])) +
         sec('CS 지원 ' + S.length + '건', ['지원이력', 'CS 기록'], tbl('지원이력', S.sort(by('날짜', true)), [['날짜', '날짜', 'nw'], ['유형', '유형'], ['요청 내용', '요청 내용', 'wrap'], ['담당', '담당'], [badge('상태'), '상태']])) +
         sec('이슈 ' + I.length + '건', ['이슈', '이슈'], tbl('이슈', I.sort(by('등록일', true)), [['등록일', '등록일', 'nw'], ['이슈', '이슈', 'wrap'], ['담당', '담당'], [badge('상태'), '상태']])) +
         sec('일정 · 활동', ['일정', '일정'], tbl('일정', E.filter(function (r) { return String(r['날짜']) >= today() }).sort(by('날짜')), [['날짜', '날짜', 'nw'], ['유형', '유형'], ['내용', '내용', 'wrap'], ['담당 영업', '담당']], '다가오는 일정이 없어요') +
@@ -655,18 +655,18 @@
     '영업활동': ['날짜', '고객명', '담당 영업', '유형', '내용', '다음 할 일'],
     '이슈': ['등록일', '고객명', '이슈', '구분', '담당', '상태'],
     '지원이력': ['날짜', '고객명', '유형', '제품', '요청자', '요청 내용', '조치', '담당', '상태', '완료일'],
-    '영업기회': ['고객명', '건명', '제품', '금액(원)', '단계', '확률(%)', '최초 컨택일', '예상 계약월', '담당 영업', '고객 담당자', '연락처', '진행 상황', '이슈', '다음 할 일']
+    '영업기회': ['고객명', '건명', '제품', '금액(원)', '단계', '확률(%)', '등급', '최초 컨택일', '예상 계약월', '담당 영업', '고객 담당자', '연락처', '진행 상황', '이슈', '다음 할 일']
   }
   var ADDLABEL = { '일정': '일정 등록', '고객': '고객 등록', '계약': '계약 입력', '유지보수': '유지보수 입력', '수금': '계산서 · 수금 입력', '영업활동': '활동 남기기', '이슈': '이슈 등록', '지원이력': 'CS 기록 남기기', '영업기회': '영업기회 등록' }
   var PICK = { '업종': '업종', '세부 업종': '세부 업종', '담당 영업': '담당 영업', '담당': '담당 영업', '청구 주기': '청구 주기', '자동연장': '자동연장' }
-  var PICK_BY = { '유지보수': { '상태': '유지보수 상태' }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태', '캘린더': ['영업', 'CS'] }, '이슈': { '상태': ['열림', '닫힘'] }, '영업기회': { '단계': '단계' }, '지원이력': { '유형': 'CS 유형', '상태': 'CS 상태' } }
+  var PICK_BY = { '유지보수': { '상태': '유지보수 상태' }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태', '캘린더': ['영업', 'CS'] }, '이슈': { '상태': ['열림', '닫힘'] }, '영업기회': { '단계': '단계', '등급': ['A', 'B', 'C', 'D'] }, '지원이력': { '유형': 'CS 유형', '상태': 'CS 상태' } }
   var DATES = /^(최초 컨택일|완료일|날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
   var WIDE = /^(진행 상황|내용|메모|요청 내용|조치|이슈|조건|발행 방법|다음 할 일|계약 규모)$/
   var lists = null
   function loadLists() {
     if (lists) return Promise.resolve(lists)
     return readMany(['목록', '고객', '단계']).then(function (d) {
-      lists = { '고객': d['고객'].rows.map(function (r) { return r['고객명'] }).filter(Boolean), _custHead: d['고객'].head }
+      lists = { '고객': d['고객'].rows.map(function (r) { return r['고객명'] }).filter(Boolean), _custHead: d['고객'].head, _custRows: d['고객'].rows }
       var st = d['단계'].rows.slice().sort(function (a, b) { return Number(a['순서']) - Number(b['순서']) })
       lists['단계'] = st.map(function (x) { return x['단계'] }); lists._prob = {}; st.forEach(function (x) { lists._prob[x['단계']] = x['확률(%)'] })
       d['목록'].head.forEach(function (h) { if (h) lists[h] = d['목록'].rows.map(function (r) { return r[h] }).filter(function (x) { return String(x).trim() }) })
@@ -714,7 +714,8 @@
         if (!got[need]) { toast(need + '을(를) 넣어 주세요'); return }
         if (tab === '일정' && !got['내용'] && !got['고객명']) { toast('고객명이나 내용을 넣어 주세요'); return }
         var newCust = got['고객명'] && tab !== '고객' && L['고객'].indexOf(got['고객명']) < 0
-        if (newCust && tab === '영업기회') { if (!confirm('「' + got['고객명'] + '」은 고객 탭에 없는 업체예요.\n고객 탭에도 새 고객(영업 중)으로 등록하고 저장할까요?')) return }
+        if (newCust && tab === '지원이력') { if (!confirm('「' + got['고객명'] + '」은 고객 탭에 없는 업체예요.\n고객 탭에도 새 고객으로 등록하고 저장할까요?')) return }
+        else if (newCust && tab === '영업기회') { if (!confirm('「' + got['고객명'] + '」은 고객 탭에 없는 업체예요.\n고객 탭에도 새 고객(영업 중)으로 등록하고 저장할까요?')) return }
         else if (newCust && !confirm('「' + got['고객명'] + '」은 고객 탭에 없는 이름이에요. 그대로 저장할까요?')) return
         if (tab === '고객' && !r && L['고객'].indexOf(got['고객명']) >= 0) { toast('이미 있는 고객이에요 — 목록에서 눌러 고쳐 주세요'); return }
         var row = head.map(function (h) {
@@ -730,10 +731,22 @@
         var save = r
           ? api('/values/' + rng(tab, 'A' + r._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [row] } }).then(function () { return r._row })
           : append(tab, row).then(function (j) { var m = /![A-Z]+(\d+)/.exec((j.updates || {}).updatedRange || ''); return m ? m[1] : '' })
-        if (newCust && tab === '영업기회') save = save.then(function (n) {
-          var cv = { '고객명': got['고객명'], '담당 영업': got['담당 영업'] || '', '고객 담당자': got['고객 담당자'] || '', '연락처': got['연락처'] || '', '메모': '영업 중 — 영업기회에서 등록(' + (got['건명'] || '') + ')', '등록일': toSerial(today()) }
+        // CS 기록은 고객 정보에도 — 「최근 CS」 칸을 바꾸고, 처음 보는 요청자는 고객 담당자에 덧붙인다(없는 고객이면 새로 등록)
+        if (tab === '지원이력' && !newCust) save = save.then(function (n) {
+          var cr = L._custRows.filter(function (x) { return x['고객명'] === got['고객명'] })[0]; if (!cr) return n
+          var upd = { '최근 CS': [got['날짜'], got['유형'], String(got['요청 내용'] || '').slice(0, 60), got['상태'] && '(' + got['상태'] + ')'].filter(Boolean).join(' · ') }
+          if (got['요청자'] && String(cr['고객 담당자'] || '').indexOf(got['요청자']) < 0) upd['고객 담당자'] = (cr['고객 담당자'] ? cr['고객 담당자'] + ' / ' : '') + got['요청자'] + '(CS)'
+          var newer = !cr['최근 CS'] || String(cr['최근 CS']).slice(0, 10) <= String(got['날짜'])
+          if (!newer) delete upd['최근 CS']; if (!Object.keys(upd).length) return n
+          var crow = L._custHead.map(function (h) { var v = h in upd ? upd[h] : (cr[h] == null ? '' : cr[h]); return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v })
+          return api('/values/' + rng('고객', 'A' + cr._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [crow] } }).then(function () {
+            append('변경기록', [nowKst(), auth.me.name + '(화면)', '고객', cr._row, '고침(CS 기록에서): ' + Object.keys(upd).map(function (k) { return k + '=' + upd[k] }).join(' · ').slice(0, 300)]).catch(function () {}); lists = null; return n })
+        })
+        if (newCust && (tab === '영업기회' || tab === '지원이력')) save = save.then(function (n) {
+          var cv = tab === '지원이력' ? { '고객명': got['고객명'], '고객 담당자': got['요청자'] ? got['요청자'] + '(CS)' : '', '최근 CS': [got['날짜'], got['유형'], String(got['요청 내용'] || '').slice(0, 60)].filter(Boolean).join(' · '), '메모': 'CS 기록에서 등록', '등록일': toSerial(today()) }
+            : { '고객명': got['고객명'], '담당 영업': got['담당 영업'] || '', '고객 담당자': got['고객 담당자'] || '', '연락처': got['연락처'] || '', '메모': '영업 중 — 영업기회에서 등록(' + (got['건명'] || '') + ')', '등록일': toSerial(today()) }
           return append('고객', L._custHead.map(function (h) { return h in cv ? cv[h] : '' })).then(function () {
-            append('변경기록', [nowKst(), auth.me.name + '(화면)', '고객', '', '추가: 고객명=' + got['고객명'] + ' (영업기회에서)']).catch(function () {}); lists = null; return n })
+            append('변경기록', [nowKst(), auth.me.name + '(화면)', '고객', '', '추가: 고객명=' + got['고객명'] + ' (' + tab + '에서)']).catch(function () {}); lists = null; return n })
         })
         save.then(function (n) {
           append('변경기록', [nowKst(), auth.me.name + '(화면)', tab, n, (r ? '고침: ' : '추가: ') + what.slice(0, 400)]).catch(function () {})
