@@ -466,7 +466,7 @@
         if (tab === '일정') {
           if (calKind !== '전체') xs = xs.filter(function (r) { return (r['캘린더'] === 'CS' ? 'CS' : '영업') === calKind })
           if ($('#mine').checked) xs = xs.filter(function (r) { return !r['담당 영업'] || r['담당 영업'] === auth.me.name })
-          $('.pastOpt').hidden = calMode === 'month'
+          $('.pastOpt').style.display = calMode === 'month' ? 'none' : ''
           if (calMode === 'month') { $('#sum').innerHTML = ''; $('#cards').innerHTML = monthGrid(xs); return }
           if (!$('#past').checked) xs = xs.filter(function (r) { return String(r['날짜']) >= today() })
         }
