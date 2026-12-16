@@ -486,7 +486,7 @@
         if (tab === '유지보수') sum = xs.length + '건 · 연 ' + money(sumOf(xs, '금액(원/년)')) + ' <span class="muted">· 갱신 필요 ' + xs.filter(function (r) { return r['상태'] === '갱신 필요' }).length + '건</span>'
         if (tab === '수금') {
           var done = xs.filter(function (r) { return r['상태'] === '발행 완료' || r['상태'] === '수금 완료' })
-          var todo = xs.filter(function (r) { return !(r['상태'] === '발행 완료' || r['상태'] === '수금 완료') })
+          var todo = xs.filter(function (r) { return !(r['상태'] === '발행 완료' || r['상태'] === '수금 완료' || r['상태'] === '계약 시작 전') })
           sum = xs.length + '건 · ' + money(sumOf(xs, '금액(원)')) + ' <span class="muted">· 발행 완료 ' + money(sumOf(done, '금액(원)')) + ' · 발행 전 ' + money(sumOf(todo, '금액(원)')) + '</span>'
           if ($('#undone').checked) xs = todo
         }
