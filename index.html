@@ -67,7 +67,7 @@
   .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px }
   .tools #find { flex: 1 1 220px; margin: 0; height: 42px; padding: 0 14px 0 36px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b7385' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") no-repeat 13px center }
   .tools #find:focus, .tools select:focus, .form input:focus, .form select:focus, .form textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,94,255,.12) }
-  .tools select { height: 42px; flex: 0 1 auto; min-width: 180px; font: inherit; padding: 0 34px 0 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); -webkit-appearance: none; appearance: none;
+  .tools select { height: 42px; flex: 0 0 auto; width: auto; min-width: 180px; max-width: 100%; font: inherit; padding: 0 34px 0 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); -webkit-appearance: none; appearance: none;
     background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236b7385' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center }
   .tools .addbtn { order: -1; flex: 1 1 100%; height: 44px; margin: 0; border-radius: 10px }
   .tools .seg, .tools .filters { flex: 1 1 100%; margin: 0 }
@@ -87,9 +87,9 @@
     #cview.sheet.wide .card { max-width: 1280px; max-height: 92vh; padding: 22px 26px } .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px } .kpi.c5 { grid-template-columns: repeat(5, 1fr) }
   }
   .rec { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; transition: box-shadow .15s, border-color .15s } .rec.edit:hover { border-color: #c9d4ea; box-shadow: 0 4px 14px rgba(20,30,60,.07) }
-  .rec .h { display: flex; align-items: center; gap: 8px; font-size: 15.5px } .rec .t { color: #3a4357; margin: 2px 0 8px; font-size: 14px }
+  .rec .h { display: flex; align-items: center; gap: 8px; font-size: 15.5px } .rec .h b { min-width: 0; overflow-wrap: anywhere } .rec .t { color: #3a4357; margin: 2px 0 8px; font-size: 14px }
   .rec dl { display: grid; grid-template-columns: 78px 1fr; gap: 2px 10px; margin: 0; font-size: 13px } .rec dt { color: var(--muted) } .rec dd { margin: 0; white-space: pre-wrap; word-break: break-word }
-  .badge { font-size: 12px; border-radius: 999px; padding: 1px 8px; background: #eef1f7; color: #3a4357 }
+  .badge { font-size: 12px; border-radius: 999px; padding: 1px 8px; white-space: nowrap; flex: none; background: #eef1f7; color: #3a4357 }
   .b-협상, .b-열림 { background: #fff1dc; color: #8a5300 } .b-계약, .b-닫힘 { background: #e2f6e8; color: #17703a } .b-실주 { background: #f6e3e3; color: #9b2c2c } .b-견적 { background: #e6eeff; color: #2346a8 }
   .sheet { position: fixed; inset: 0; background: rgba(15,20,30,.4); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px }
   .sheet .card { background: #fff; width: 100%; max-width: 560px; border-radius: 16px; padding: 20px 20px 18px; box-shadow: 0 20px 60px rgba(15,20,40,.25); max-height: calc(100vh - 32px); overflow-y: auto }
@@ -127,7 +127,7 @@
   .kpi div { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px } .kpi span { display: block; font-size: 12px; color: var(--muted) } .kpi b { font-size: 16px } .kpi small { font-size: 12px; font-weight: 400; margin-left: 2px; color: var(--muted) }
   .tbl { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); font-size: 12.5px }
   .tbl th, .tbl td { padding: 5px 7px; border-bottom: 1px solid #eef1f6; text-align: right; white-space: nowrap } .tbl th:first-child, .tbl td:first-child { text-align: left; white-space: normal } .tbl th { background: #f4f6fa; font-weight: 600 } .tbl tr.tot td { font-weight: 700; background: #fafbfd }
-  .cust { margin-left: auto; border: 0; background: none; color: var(--blue); font-size: 12.5px; padding: 2px 4px } .cust:hover { text-decoration: underline }
+  .cust { flex: none; white-space: nowrap; margin-left: auto; border: 0; background: none; color: var(--blue); font-size: 12.5px; padding: 2px 4px } .cust:hover { text-decoration: underline }
   .rec .h .badge + .cust { margin-left: auto } .rec .h .cust + .badge { margin-left: 6px }
   .tblwrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--line) } .tblwrap .tbl { border: 0 }
   .tbl.opp td, .tbl.click td { text-align: left; white-space: nowrap; vertical-align: top } .tbl td.wrap { white-space: normal; min-width: 160px } .tbl td.nw { white-space: nowrap }
@@ -147,6 +147,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

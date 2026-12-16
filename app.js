@@ -465,7 +465,7 @@
       }
       if (tab === '영업기회') extra = '<select id="ost"><option value="open">영업 진행 중</option><option value="">전체</option>' + ORDER.slice().reverse().map(function (s) { return '<option>' + esc(s) + '</option>' }).join('') + '</select>'
       if (tab === '지원이력') extra = '<select id="cst"><option value="">전체</option><option value="open">안 끝난 것(접수 · 처리 중 · 보류)</option><option>완료</option></select>'
-      if (tab === '유지보수' || tab === '고객') extra = '<div class="filters"><select id="mst">' + [['live', '유지보수 중(계약 중 · 갱신 필요)'], ['', '전체']].concat(MRANK.map(function (s) { return [s, s] }))
+      if (tab === '유지보수' || tab === '고객') extra = '<div class="filters"><select id="mst">' + [['live', '유지보수 중 (계약 중 · 갱신 필요)'], ['', '전체']].concat(MRANK.map(function (s) { return [s, s] }))
         .map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === (tab === '고객' ? '' : 'live') ? ' selected' : '') + '>' + (tab === '고객' && o[0] ? '유지보수 · ' : '') + esc(o[1]) + '</option>' }).join('') + '</select></div>'
       main.innerHTML = '<div class="list"><div class="tools"><input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra +
         (FORM[tab] ? '<button class="primary addbtn" id="addRow">＋ ' + esc(ADDLABEL[tab] || '새로 입력') + '</button>' : '') + '</div><div id="sum"></div><div id="cards"></div></div>'
