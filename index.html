@@ -63,18 +63,32 @@
   footer { display: flex; gap: 6px; align-items: flex-end; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line) }
   footer[hidden] { display: none } footer textarea { resize: none; max-height: 140px } footer button { flex: none; white-space: nowrap }
   .list input { margin-bottom: 8px } #sum { font-size: 14px; margin: 0 2px 10px; font-weight: 600 } #sum .muted { font-weight: 400 }
+  /* 목록 위 도구 줄 — 찾기 · 고르기 · 입력 단추를 같은 높이로 */
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px }
+  .tools #find { flex: 1 1 220px; margin: 0; height: 42px; padding: 0 14px 0 36px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%236b7385' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") no-repeat 13px center }
+  .tools #find:focus, .tools select:focus, .form input:focus, .form select:focus, .form textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,94,255,.12) }
+  .tools select { height: 42px; flex: 0 1 auto; min-width: 180px; font: inherit; padding: 0 34px 0 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); -webkit-appearance: none; appearance: none;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236b7385' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center }
+  .tools .addbtn { order: -1; flex: 1 1 100%; height: 44px; margin: 0; border-radius: 10px }
+  .tools .seg, .tools .filters { flex: 1 1 100%; margin: 0 }
+  #sum { font-size: 14px; margin: 0 2px 10px; font-weight: 600 } #sum .muted { font-weight: 400 }
   /* PC — 넓은 화면은 넓게: 카드를 여러 줄로, 달력 · 표도 크게 */
   @media (min-width: 1100px) {
-    #app { max-width: 1680px }
-    #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; align-items: start }
-    #cards .rec { margin-bottom: 0 } #cards .day, #cards > p, #cards .calhead, #cards .grid { grid-column: 1 / -1 }
+    #app { max-width: 1680px } main { padding: 16px 24px } nav, .top { padding-left: 24px; padding-right: 24px }
+    .tools { flex-wrap: nowrap } .tools .addbtn { order: 9; flex: 0 0 auto; padding: 0 22px; white-space: nowrap }
+    .tools .seg { flex: 0 0 420px } .tools .filters { flex: 0 0 auto } .tools #find { flex: 1 1 auto; max-width: 560px }
+    #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; align-items: stretch }
+    #cards .rec { margin-bottom: 0; display: flex; flex-direction: column } #cards .day, #cards > p, #cards .calhead, #cards .grid, #cards .tblwrap { grid-column: 1 / -1 }
+    #cards .rec dd { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
     #cards .grid .cd { min-height: 110px } #cards .grid .ev { font-size: 12.5px }
-    .list > .addbtn, .list > #find { max-width: 720px } .seg { max-width: 720px }
     .bubble { max-width: min(86%, 760px) } #composer { max-width: 960px; width: 100%; margin-left: auto; margin-right: auto }
+    .sheet { align-items: center } .sheet .card { border-radius: 16px }
+    .sheet.form .card { max-width: 720px } .form .card .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px } .form .card .fields .full { grid-column: 1 / -1 }
+    .sheet.wide .card { max-width: 1280px; max-height: 92vh } .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px } .kpi.c5 { grid-template-columns: repeat(5, 1fr) }
   }
-  .rec { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px }
-  .rec .h { display: flex; align-items: center; gap: 8px } .rec .t { color: var(--ink); margin: 2px 0 6px }
-  .rec dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 13px } .rec dt { color: var(--muted) } .rec dd { margin: 0; white-space: pre-wrap; word-break: break-word }
+  .rec { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; transition: box-shadow .15s, border-color .15s } .rec.edit:hover { border-color: #c9d4ea; box-shadow: 0 4px 14px rgba(20,30,60,.07) }
+  .rec .h { display: flex; align-items: center; gap: 8px; font-size: 15.5px } .rec .t { color: #3a4357; margin: 2px 0 8px; font-size: 14px }
+  .rec dl { display: grid; grid-template-columns: 78px 1fr; gap: 2px 10px; margin: 0; font-size: 13px } .rec dt { color: var(--muted) } .rec dd { margin: 0; white-space: pre-wrap; word-break: break-word }
   .badge { font-size: 12px; border-radius: 999px; padding: 1px 8px; background: #eef1f7; color: #3a4357 }
   .b-협상, .b-열림 { background: #fff1dc; color: #8a5300 } .b-계약, .b-닫힘 { background: #e2f6e8; color: #17703a } .b-실주 { background: #f6e3e3; color: #9b2c2c } .b-견적 { background: #e6eeff; color: #2346a8 }
   .sheet { position: fixed; inset: 0; background: rgba(15,20,30,.4); display: flex; align-items: flex-end; justify-content: center; z-index: 10 }
@@ -92,7 +106,7 @@
   .kc .nx { margin-top: 6px; width: 100%; font-size: 13px; padding: 5px 8px; border-color: #cfd8ea; color: #1b3fa8 } .kc .nx small { color: var(--muted) }
   .busytag { margin-top: 6px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px }
   .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #1b2130; color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 14px; z-index: 20; max-width: 90% }
-  .addbtn { width: 100%; margin-bottom: 8px } .rec.edit { cursor: pointer } .rec.edit:active { background: #f5f8ff }
+   .rec.edit { cursor: pointer } .rec.edit:active { background: #f5f8ff }
   .filters { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 2px 8px; font-size: 14px } .filters label { display: flex; align-items: center; gap: 4px } .filters input { width: auto; margin: 0 } .filters select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff }
   .seg { display: flex; gap: 0; margin: 0 2px 8px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff }
   .seg button { flex: 1; border: 0; background: none; padding: 9px 6px; font: inherit; font-weight: 600; color: var(--muted, #666); cursor: pointer }
@@ -113,11 +127,26 @@
   .kpi div { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px } .kpi span { display: block; font-size: 12px; color: var(--muted) } .kpi b { font-size: 16px } .kpi small { font-size: 12px; font-weight: 400; margin-left: 2px; color: var(--muted) }
   .tbl { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); font-size: 12.5px }
   .tbl th, .tbl td { padding: 5px 7px; border-bottom: 1px solid #eef1f6; text-align: right; white-space: nowrap } .tbl th:first-child, .tbl td:first-child { text-align: left; white-space: normal } .tbl th { background: #f4f6fa; font-weight: 600 } .tbl tr.tot td { font-weight: 700; background: #fafbfd }
+  .cust { margin-left: auto; border: 0; background: none; color: var(--blue); font-size: 12.5px; padding: 2px 4px } .cust:hover { text-decoration: underline }
+  .rec .h .badge + .cust { margin-left: auto } .rec .h .cust + .badge { margin-left: 6px }
+  .tblwrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--line) } .tblwrap .tbl { border: 0 }
+  .tbl.opp td, .tbl.click td { text-align: left; white-space: nowrap; vertical-align: top } .tbl td.wrap { white-space: normal; min-width: 160px } .tbl td.nw { white-space: nowrap }
+  .tbl.opp tr[data-row], .tbl.click tr[data-row] { cursor: pointer } .tbl.opp tr[data-row]:hover td, .tbl.click tr[data-row]:hover td { background: #f5f8ff }
+  .tbl.opp td:first-child { white-space: nowrap } .tbl .cust { margin: 0; padding: 0 2px }
+  .sheet.wide .card { max-width: 760px; max-height: 92vh; overflow-y: auto }
+  .ctop { display: flex; align-items: flex-start; gap: 8px } .ctop h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap } .ctop .badge { font-size: 12px; font-weight: 500 }
+  .kpi.c5 { margin: 6px 0 12px } .kpi.c5 b { font-size: 15px } .kpi.c5 small { margin: 0 6px 0 3px }
+  .cinfo { display: grid; grid-template-columns: 84px 1fr; gap: 3px 10px; font-size: 13px; background: #f7f9fc; border-radius: 10px; padding: 10px 12px; margin: 0 0 6px } .cinfo dt { color: var(--muted) } .cinfo dd { margin: 0; white-space: pre-wrap; word-break: break-word }
+  section .sh { display: flex; align-items: center; margin: 14px 0 6px } section .sh h4 { margin: 0; font-size: 14px } .mini { margin-left: auto; padding: 3px 10px; font-size: 12.5px; border-radius: 8px; color: var(--blue); border-color: #cfd8ea }
+  section .tblwrap + .tblwrap { margin-top: 6px } .muted.small { font-size: 13px; margin: 4px 2px }
+  .form select { font: inherit; width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 32px 8px 10px; color: var(--ink); -webkit-appearance: none; appearance: none;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236b7385' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center }
+  .b-계약중, .b-발행완료, .b-수금완료, .b-완료 { background: #e2f6e8; color: #17703a } .b-갱신필요, .b-처리중, .b-접수 { background: #fff1dc; color: #8a5300 } .b-무상 { background: #e8f0fe; color: #1a4fc4 } .b-미계약, .b-해지이전계약, .b-계약시작전 { background: #f1f2f5; color: #6b7385 } .b-발행전 { background: #fdeceb; color: #a8322a } .b-리드, .b-제안 { background: #e6eeff; color: #2346a8 } .b-보류 { background: #f6e3e3; color: #9b2c2c }
   .b-예정 { background: #e6eeff; color: #2346a8 } .b-완료 { background: #e2f6e8; color: #17703a } .b-취소 { background: #f6e3e3; color: #9b2c2c }
 </style>
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
