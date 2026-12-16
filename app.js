@@ -472,7 +472,7 @@
         var yrs = uniq('사업연도').reverse(), owners = uniq('담당 영업')
         extra = '<select id="oyr"><option value="">사업연도 전체</option>' + yrs.map(function (y, i) { return '<option' + (i === 0 ? ' selected' : '') + '>' + esc(y) + '</option>' }).join('') + '</select>' +
           '<select id="oown"><option value="">담당 전체</option>' + owners.map(function (x) { return '<option>' + esc(x) + '</option>' }).join('') + '</select>' +
-          '<select id="ost"><option value="">등급 전체(실주 빼고)</option><option value="open">영업 중(A~D)</option>' + PORDER.map(function (s) { return '<option>' + esc(s) + '</option>' }).join('') + '</select>'
+          '<select id="ost"><option value="open">영업 중 (A~D)</option><option value="">전체 (계약 · 실주 포함)</option>' + PORDER.map(function (s) { return '<option>' + esc(s) + '</option>' }).join('') + '</select>'
       }
       if (tab === '지원이력') extra = '<select id="cst"><option value="">전체</option><option value="open">안 끝난 것(접수 · 처리 중 · 보류)</option><option>완료</option></select>'
       var IND = function (r) { var x = String(r['업종'] || '').trim(); return !x || x === '미분류' ? '기타' : x }
@@ -482,8 +482,8 @@
         var inds = Object.keys(cnt).sort(function (a, b) { return a === '기타' ? 1 : b === '기타' ? -1 : cnt[b] - cnt[a] })
         extra += '<select id="ind"><option value="">업종 전체</option>' + inds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + cnt[k] + ')</option>' }).join('') + '</select><select id="sub" disabled><option value="">세부 업종 전체</option></select>'
       }
-      if (tab === '유지보수' || tab === '고객') extra += '<div class="filters"><select id="mst">' + [['live', '유지보수 중 (계약 중 · 만료 임박 · 기간 만료)'], ['', '전체']].concat(MRANK.map(function (s) { return [s, s === '만료 임박' ? '만료 임박 (60일 안에 끝남 — 갱신 준비)' : s === '기간 만료' ? '기간 만료 (끝났는데 갱신 안 됨)' : s] }))
-        .map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === (tab === '고객' ? '' : 'live') ? ' selected' : '') + '>' + (tab === '고객' && o[0] ? '유지보수 · ' : '') + esc(o[1]) + '</option>' }).join('') + '</select></div>'
+      if (tab === '유지보수' || tab === '고객') extra += '<div class="filters"><select id="mst"><option value="">' + (tab === '고객' ? '유지보수 · 전체' : '전체') + '</option>' +
+        MORDER.map(function (s) { return '<option value="' + esc(s) + '">' + (tab === '고객' ? '유지보수 · ' : '') + esc(mlabel(s)) + (s === '만료 임박' ? ' (60일 안에 끝남)' : s === '기간 만료' ? ' (끝났는데 갱신 안 됨)' : '') + '</option>' }).join('') + '</select></div>'
       extra = extra.replace(/<select\b[\s\S]*?<\/select>/g, function (s) { return '<span class="selw">' + s + '</span>' })
       var top = tab === '회의록' ? '<p class="hint">회의 녹음을 채팅의 🎙 단추로 올리면 영업 비서가 받아써서 이 탭에 회의록을 남기고, 고객 · 이슈 · 영업기회도 등록합니다. 녹음 없이 적을 때는 「＋ 회의록 등록」.</p>' : ''
       main.innerHTML = top + '<div class="list"><div class="tools"><input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra +
@@ -515,12 +515,14 @@
         }
         if (tab === '영업기회') {
           var os = $('#ost').value, oy = $('#oyr').value, ow = $('#oown').value
-          xs = xs.filter(function (r) { return (!oy || String(r['사업연도']) === oy) && (!ow || r['담당 영업'] === ow) && (os === 'open' ? OPEN.indexOf(r['단계']) >= 0 : os ? r['단계'] === os : r['단계'] !== '실주') })
+          // 계약으로 넘어간 건은 기본 목록에서 빠진다(고객 · 계약 탭에서 보임). 등급별 합계는 사업계획 전체(계약 포함)로
+          var plan = xs = xs.filter(function (r) { return (!oy || String(r['사업연도']) === oy) && (!ow || r['담당 영업'] === ow) })
+          xs = xs.filter(function (r) { return os === 'open' ? OPEN.indexOf(r['단계']) >= 0 : !os || r['단계'] === os })
         }
         if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs }) }
         if (tab === '유지보수' || tab === '고객') {
           var ms = $('#mst').value, mstat = function (r) { return tab === '고객' ? r._m : (r._s || r['상태'] || '미계약') }
-          if (ms === 'live') xs = xs.filter(function (r) { return /^(계약 중|만료 임박|기간 만료)$/.test(mstat(r)) || (r['상태'] === '계약 중') })
+          if (ms === '해지(이전 계약)') xs = xs.filter(function (r) { return MORDER.slice(0, 5).indexOf(mstat(r)) < 0 })
           else if (ms) xs = xs.filter(function (r) { return mstat(r) === ms })
         }
         var sum = xs.length + '건'
@@ -533,7 +535,7 @@
           var prob = {}; st.forEach(function (x) { prob[x['단계']] = Number(x['확률(%)']) || 0 })
           var acc = 0, tE = 0
           sum += '<div class="tblwrap gsum"><table class="tbl"><tr><th>등급</th><th>건수</th><th>매출</th><th>순매출</th><th>누적 순매출</th><th>수주율</th><th>기대 순매출</th></tr>' + PORDER.filter(function (g) { return g !== '실주' }).map(function (g) {
-            var gx = xs.filter(function (r) { return r['단계'] === g }); if (!gx.length) return ''
+            var gx = plan.filter(function (r) { return r['단계'] === g }); if (!gx.length) return ''
             var ns = gx.reduce(function (s, r) { return s + (Number(r['순매출(원)'] !== '' ? r['순매출(원)'] : r['금액(원)']) || 0) }, 0); acc += ns; var e = ns * prob[g] / 100; tE += e
             return '<tr><td><span class="badge b-' + bc(g) + '">' + esc(g) + '</span></td><td>' + gx.length + '</td><td>' + money(sumOf(gx, '금액(원)')) + '</td><td>' + money(ns) + '</td><td>' + money(acc) + '</td><td>' + prob[g] + '%</td><td>' + money(Math.round(e)) + '</td></tr>'
           }).join('') + '<tr class="tot"><td>합계</td><td></td><td></td><td></td><td>' + money(acc) + '</td><td></td><td>' + money(Math.round(tE)) + '</td></tr></table></div>'
@@ -557,7 +559,7 @@
           if (tab === '일정' && r['날짜'] !== lastDay) { lastDay = r['날짜']; day = '<div class="day">' + esc(dayLabel(r['날짜'])) + '</div>' }
           var head = tab === '일정' ? esc([r['시작'], r['끝']].filter(Boolean).join('–') || '종일') + ' · <b>' + esc(r['고객명'] || r['유형'] || '') + '</b>' : '<b>' + esc(r[tt[0]]) + '</b>'
           var cb = ''; if (tab !== '고객' && tab !== '일정' && r['고객명']) cb = '<button class="cust" data-cust="' + esc(r['고객명']) + '" title="고객 한눈에 보기">고객 보기 ›</button>'
-          return day + '<div class="rec' + (FORM[tab] ? ' edit' : '') + '" data-row="' + r._row + '"><div class="h">' + head + (badge ? '<span class="badge b-' + bc(badge) + '">' + esc(badge) + '</span>' : '') + cb + '</div>' +
+          return day + '<div class="rec' + (FORM[tab] ? ' edit' : '') + '" data-row="' + r._row + '"><div class="h">' + head + (badge ? '<span class="badge b-' + bc(badge) + '">' + esc(tab === '유지보수' || tab === '고객' ? mlabel(badge) : badge) + '</span>' : '') + cb + '</div>' +
             '<div class="t">' + esc(r[tt[1]]) + '</div><dl>' + t.head.filter(function (h) { return h && tt.indexOf(h) < 0 && h !== '단계' && h !== '상태' && h !== '유형' && !(tab === '일정' && /^(날짜|시작|끝|고객명)$/.test(h)) && String(r[h]).trim() !== '' })
             .map(function (h) { return '<dt>' + esc(h.replace(/\(.*\)$/, '')) + '</dt><dd>' + val(h, r[h]) + '</dd>' }).join('') + '</dl></div>'
         }).join('') + (xs.length > 300 ? '<p class="muted">앞 300건만 보여요 — 찾기로 좁혀 주세요.</p>' : '') || '<p class="muted">없어요.</p>'
@@ -642,11 +644,11 @@
           }).join('') + '</tr>'
         }).join('') + '</table></div>'
       }
-      var badge = function (k) { return function (r) { return r[k] ? '<span class="badge b-' + bc(r[k]) + '">' + esc(r[k]) + '</span>' : '' } }
+      var badge = function (k) { return function (r) { return r[k] ? '<span class="badge b-' + bc(r[k]) + '">' + esc(k === '_s' ? mlabel(r[k]) : r[k]) + '</span>' : '' } }
       var sec = function (title, add, body) { return '<section><div class="sh"><h4>' + title + '</h4>' + (add ? '<button class="mini" data-add="' + add[0] + '">＋ ' + add[1] + '</button>' : '') + '</div>' + body + '</section>' }
       var info = c ? [['업종', [c['업종'], c['세부 업종']].filter(Boolean).join(' · ')], ['지역', c['지역']], ['담당 영업', c['담당 영업']], ['고객 담당자', c['고객 담당자']], ['연락처', c['연락처']], ['최근 CS', c['최근 CS']], ['메모', c['메모']]]
         .filter(function (x) { return String(x[1] || '').trim() }).map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>' }).join('') : ''
-      var h = '<div class="card"><div class="ctop"><div><h3>' + esc(name) + ' <span class="badge b-' + bc(best) + '">유지보수 · ' + esc(best) + '</span></h3>' +
+      var h = '<div class="card"><div class="ctop"><div><h3>' + esc(name) + ' <span class="badge b-' + bc(best) + '">' + esc(mlabel(best)) + '</span></h3>' +
         '<p class="file">' + (c ? '고객 탭 ' + c._row + '행' : '고객 탭에 없는 이름이에요') + '</p></div><span class="sp"></span>' +
         (c ? '<button data-edit="고객">고객 정보 고치기</button>' : '') + '<button class="icon xbtn" id="cvClose" title="닫기 (Esc)">✕</button></div>' +
         '<div class="kpi c5">' +
@@ -678,7 +680,11 @@
       }
     }, function (e) { d.remove(); if (e.message !== 'auth' && e.message !== 'access') toast('불러오지 못했어요 — ' + e.message) })
   }
-  var MRANK = ['만료 임박', '계약 중', '기간 만료', '유지보수 전', '무상', '미계약', '해지(이전 계약)']
+  var MRANK = ['만료 임박', '계약 중', '기간 만료', '무상', '미계약', '해지(이전 계약)']
+  // 화면 이름 — 시트에는 짧은 값(계약 중 · 무상 · 미계약 · 해지(이전 계약))이 그대로 들어 있다
+  var MORDER = ['계약 중', '무상', '미계약', '만료 임박', '기간 만료', '해지(이전 계약)']
+  var MLABEL = { '계약 중': '유상 유지보수', '무상': '무상 유지보수', '미계약': '유지보수 미계약', '해지(이전 계약)': '기타' }
+  function mlabel(s) { return MLABEL[s] || s }
   // 화면에 보이는 유지보수 상태(r._s) — 시트 「상태」는 그대로 두고, 날짜로 판정:
   //  계약 중 · 무상인데 종료일이 지났으면 「기간 만료」, 60일 안에 끝나면 「만료 임박」(같은 고객의 다음 계약이 이어 있으면 빼고)
   function markM(rows) {
@@ -749,7 +755,7 @@
           var type = DATES.test(h) ? 'date' : (/^(시작|끝)$/.test(h) ? 'time' : (/\((원|원\/년|%)\)$/.test(h) ? 'number' : 'text'))
           // 정해진 목록(상태 · 단계 · 유형 · 업종 …)은 고르기 상자 — 지금 값과 상관없이 모든 선택지가 보인다. 고객명 · 담당은 새 이름도 칠 수 있게 그대로.
           var sel = o && h !== '고객명' && h !== '담당'
-          var input = sel ? '<select id="' + id + '"><option value=""></option>' + (String(v) !== '' && o.indexOf(String(v)) < 0 ? [String(v)] : []).concat(o).map(function (x) { return '<option' + (String(x) === String(v) ? ' selected' : '') + '>' + esc(x) + '</option>' }).join('') + '</select>'
+          var input = sel ? '<select id="' + id + '"><option value=""></option>' + (String(v) !== '' && o.indexOf(String(v)) < 0 ? [String(v)] : []).concat(o).map(function (x) { return '<option value="' + esc(x) + '"' + (String(x) === String(v) ? ' selected' : '') + '>' + esc(tab === '유지보수' && h === '상태' && MLABEL[x] ? MLABEL[x] + ' (' + x + ')' : x) + '</option>' }).join('') + '</select>'
             : WIDE.test(h) ? '<textarea id="' + id + '" rows="' + (/^(진행 상황|요청 내용|조치|메모)$/.test(h) ? 3 : 2) + '">' + esc(v) + '</textarea>'
             : '<input id="' + id + '" type="' + type + '"' + (o ? ' list="l' + i + '"' : '') + (type === 'number' ? ' inputmode="numeric" step="1"' : '') + ' value="' + esc(v) + '" autocomplete="off">' +
               (o ? '<datalist id="l' + i + '">' + o.slice(0, 400).map(function (x) { return '<option value="' + esc(x) + '">' }).join('') + '</datalist>' : '')
@@ -869,6 +875,14 @@
               })
             }))
           }).then(function () { return n }, function () { return n })
+        })
+        if (extra.opp && got['무상 종료일']) save = save.then(function (n) {  // 새 계약 → 고객 탭에 「무상 유지보수」로 보이게 무상 줄 하나
+          var s0 = got['검수일'] || (got['계약 종료일'] ? new Date(Date.parse(got['계약 종료일']) + 864e5).toISOString().slice(0, 10) : got['계약일'])
+          var mv = { '고객명': got['고객명'], '유지보수 계약명': (got['계약명'] || '') + ' — 무상', '제품': got['제품'] || '', '연도': String(s0 || '').slice(0, 4), '시작일': s0, '종료일': got['무상 종료일'], '검수일': got['검수일'] || '', '상태': '무상', '메모': '영업기회에서 계약 전환 (계약 ' + n + '행)' }
+          return api('/values/' + rng('유지보수', 'A1:Z1')).then(function (j) {
+            var mh = ((j.values || [])[0] || []).map(function (x) { return String(x).trim() })
+            return append('유지보수', mh.map(function (h) { var v = h in mv ? mv[h] : ''; return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v }))
+          }).then(function () { append('변경기록', [nowKst(), auth.me.name + '(화면)', '유지보수', '', '추가: ' + got['고객명'] + ' 무상 ' + s0 + '~' + got['무상 종료일'] + ' (계약 전환)']).catch(function () {}); return n })
         })
         if (extra.opp) save = save.then(function (n) {
           var o = extra.opp, cv = Object.assign({}, o.cur, { '단계': '계약', '등급': '계약', '확률(%)': 100, '단계 변경일': today(), '수정일': today() })
