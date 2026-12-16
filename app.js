@@ -606,7 +606,7 @@
         .filter(function (x) { return String(x[1] || '').trim() }).map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>' }).join('') : ''
       var h = '<div class="card"><div class="ctop"><div><h3>' + esc(name) + ' <span class="badge b-' + bc(best) + '">유지보수 · ' + esc(best) + '</span></h3>' +
         '<p class="file">' + (c ? '고객 탭 ' + c._row + '행' : '고객 탭에 없는 이름이에요') + '</p></div><span class="sp"></span>' +
-        (c ? '<button data-edit="고객">고객 정보 고치기</button>' : '') + '<button class="icon" id="cvClose" title="닫기">✕</button></div>' +
+        (c ? '<button data-edit="고객">고객 정보 고치기</button>' : '') + '<button class="icon xbtn" id="cvClose" title="닫기 (Esc)">✕</button></div>' +
         '<div class="kpi c5">' +
         '<div><span>계약</span><b>' + K.length + '건<small>' + money(sumOf(K, '계약금액(원)')) + '</small></b></div>' +
         '<div><span>유지보수(계약 중)</span><b>' + (live.length ? money(sumOf(live, '금액(원/년)')) + '<small>/년</small>' : '—') + '</b></div>' +
@@ -682,7 +682,7 @@
         return Array.isArray(p) ? p : (p ? L[p] || [] : null)
       }
       var d = document.createElement('div'); d.className = 'sheet form'
-      d.innerHTML = '<div class="card"><h3>' + esc(r ? tab + ' 고치기' : (ADDLABEL[tab] || tab + ' 입력')) + '</h3>' + (r ? '<p class="file">' + esc(tab) + ' 탭 ' + r._row + '행</p>' : '') + '<div class="fields">' +
+      d.innerHTML = '<div class="card"><div class="fh"><h3>' + esc(r ? tab + ' 고치기' : (ADDLABEL[tab] || tab + ' 입력')) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' + (r ? '<p class="file">' + esc(tab) + ' 탭 ' + r._row + '행</p>' : '') + '<div class="fields">' +
         fields.map(function (h, i) {
           var v = r ? r[h] : preset && preset[h] != null ? preset[h] : (tab === '일정' && h === '상태' ? '예정' : tab === '지원이력' && h === '상태' ? '접수' : tab === '영업기회' && h === '단계' ? (L['단계'][0] || '') : tab === '영업기회' && h === '확률(%)' ? (L._prob[L['단계'][0]] || '') : h === '최초 컨택일' ? today() : (/^(담당 영업|담당)$/.test(h) ? auth.me.name : (DATES.test(h) && /^(날짜|등록일)$/.test(h) ? today() : (tab === '유지보수' && h === '연도' ? today().slice(0, 4) : ''))))
           var o = opts(h), id = 'f' + i
@@ -693,10 +693,25 @@
             : WIDE.test(h) ? '<textarea id="' + id + '" rows="' + (/^(진행 상황|요청 내용|조치|메모)$/.test(h) ? 3 : 2) + '">' + esc(v) + '</textarea>'
             : '<input id="' + id + '" type="' + type + '"' + (o ? ' list="l' + i + '"' : '') + (type === 'number' ? ' inputmode="numeric" step="1"' : '') + ' value="' + esc(v) + '" autocomplete="off">' +
               (o ? '<datalist id="l' + i + '">' + o.slice(0, 400).map(function (x) { return '<option value="' + esc(x) + '">' }).join('') + '</datalist>' : '')
-          return '<div class="fld' + (WIDE.test(h) ? ' full' : '') + '"><label for="' + id + '">' + esc(h) + (h === '고객명' && tab !== '고객' ? ' <small>(고객 탭 이름에서 고르기)</small>' : '') + '</label>' + input + '</div>'
+          return '<div class="fld' + (WIDE.test(h) ? ' full' : '') + '"><label for="' + id + '">' + esc(h) + (tab === '계약' && h === '무상 종료일' ? ' <small>(계약 종료일 + 1년으로 저절로 — 직접 고쳐도 돼요)</small>' : '') + (h === '고객명' && tab !== '고객' ? ' <small>(고객 탭 이름에서 고르기)</small>' : '') + '</label>' + input + '</div>'
         }).join('') + '</div>' +
         '<div class="row"><button id="fCancel">취소</button><button class="primary" id="fSave">' + (r ? '고친 내용 저장' : '저장') + '</button></div></div>'
       document.body.appendChild(d)
+      if (tab === '계약') {  // 무상 종료일 — 계약 종료일이 있으면 그 다음 날부터 1년, 없으면 계약일부터 1년. 비어 있거나 저절로 넣은 값일 때만 바꾼다(손으로 고친 값은 그대로)
+        var ci = fields.indexOf('계약일'), ei = fields.indexOf('계약 종료일'), fi = fields.indexOf('무상 종료일'), auto = ''
+        var calc = function () {
+          var e = ei >= 0 ? $('#f' + ei, d).value : '', c0 = ci >= 0 ? $('#f' + ci, d).value : ''
+          var base = e || c0; if (!/^\d{4}-\d{2}-\d{2}$/.test(base)) return ''
+          var y = +base.slice(0, 4) + 1, t = new Date(Date.UTC(y, +base.slice(5, 7) - 1, +base.slice(8, 10) - (e ? 0 : 1)))
+          return t.toISOString().slice(0, 10)
+        }
+        if (fi >= 0) {
+          var fx = $('#f' + fi, d)
+          var upd = function () { if (fx.value === '' || fx.value === auto) { auto = calc(); fx.value = auto } }
+          ;[ci, ei].forEach(function (k) { if (k >= 0) $('#f' + k, d).addEventListener('change', upd) })
+          if (!r) upd()
+        }
+      }
       if (tab === '영업기회') {  // 단계를 바꾸면 확률도 단계표 값으로
         var si = fields.indexOf('단계'), pi = fields.indexOf('확률(%)')
         if (si >= 0 && pi >= 0) $('#f' + si, d).onchange = function () { var p = L._prob[this.value]; if (p !== undefined && p !== '') $('#f' + pi, d).value = p }
@@ -834,7 +849,7 @@
   function confirmMove(r, to, doc) {
     var d = document.createElement('div')
     d.className = 'sheet'
-    d.innerHTML = '<div class="card"><h3>' + esc(r['고객명']) + ' · ' + esc(r['건명']) + '</h3>' +
+    d.innerHTML = '<div class="card"><div class="fh"><h3>' + esc(r['고객명']) + ' · ' + esc(r['건명']) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
       '<p class="file">' + esc(r['단계']) + ' → <b>' + esc(to) + '</b>' + (doc ? ' — 「' + esc(doc) + '」을(를) 만듭니다' : '') + '</p>' +
       '<input id="memo" placeholder="덧붙일 말(선택) — 예: 날인은 12/20 예정">' +
       '<p class="hint">영업 비서(에이전트 창)가 문서를 만들고 단계와 단계기록을 남깁니다. 결과는 채팅에 답으로 옵니다.</p>' +
@@ -858,6 +873,9 @@
     document.body.appendChild(t); setTimeout(function () { t.remove() }, 3500)
   }
 
+  // 떠 있는 창 닫기 — Esc 또는 오른쪽 위 ✕(맨 위 창부터 하나씩)
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; var s = document.querySelectorAll('.sheet'); if (s.length) { s[s.length - 1].remove(); e.preventDefault() } })
+  document.addEventListener('click', function (e) { var x = e.target.closest('.xbtn'); if (x) { var s = x.closest('.sheet'); if (s) s.remove() } })
   document.addEventListener('visibilitychange', function () { if (!document.hidden && view === 'chat' && auth) refreshChat() })
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {})
   if (!takeRedirect()) start()

@@ -93,7 +93,7 @@
   .b-협상, .b-열림 { background: #fff1dc; color: #8a5300 } .b-계약, .b-닫힘 { background: #e2f6e8; color: #17703a } .b-실주 { background: #f6e3e3; color: #9b2c2c } .b-견적 { background: #e6eeff; color: #2346a8 }
   .sheet { position: fixed; inset: 0; background: rgba(15,20,30,.4); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px }
   .sheet .card { background: #fff; width: 100%; max-width: 560px; border-radius: 16px; padding: 20px 20px 18px; box-shadow: 0 20px 60px rgba(15,20,40,.25); max-height: calc(100vh - 32px); overflow-y: auto }
-  .sheet h3 { margin: 0 0 6px } .sheet .file { margin: 0 0 10px; color: var(--muted) } .sheet .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px }
+  .sheet h3 { margin: 0 0 6px } .fh { display: flex; align-items: flex-start; gap: 8px } .fh h3 { flex: 1 } .xbtn { flex: none; margin: -6px -8px 0 0; font-size: 18px; color: var(--muted); border-radius: 8px } .xbtn:hover { background: #f1f3f7; color: var(--ink) } .sheet .file { margin: 0 0 10px; color: var(--muted) } .sheet .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px }
   .bar { height: 6px; background: #e8ecf3; border-radius: 3px; margin-top: 12px; overflow: hidden } .bar i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .2s }
   .bsum { display: flex; gap: 8px; margin-bottom: 10px } .bsum div { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px } .bsum b { display: block; font-size: 15px } .bsum span { font-size: 12px; color: var(--muted) }
   .board { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; scroll-snap-type: x proximity }
@@ -147,6 +147,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
