@@ -215,6 +215,7 @@
   .fcbar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #eef0f5; margin: 6px 0 4px } .fcbar em { display: block; height: 100% }
   .b1, .d1 { background: #3056d3 } .b2, .d2 { background: #f59e0b } .b3, .d3 { background: #10b981 }
   .fc .tbl td.num, .fc .tbl th.num { text-align: right } .fc .tbl td:nth-child(2) { text-align: left } .fc .tbl td:nth-child(3), .fc .tbl th:nth-child(2), .fc .tbl th:nth-child(3) { text-align: left }
+  .top b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 } .fc .tbl td:first-child { white-space: nowrap } #cards .fc { grid-column: 1 / -1 }
   /* PC — 왼쪽 세로 메뉴(CRM 형태) */
   @media (min-width: 1100px) {
     #app { max-width: none; display: grid; grid-template-columns: 236px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100% }
@@ -226,6 +227,7 @@
     main { grid-column: 2; grid-row: 1; padding: 22px 32px; min-width: 0 } footer#composer { grid-column: 2; grid-row: 2 }
     nav, .top { padding-left: 10px; padding-right: 10px }
     header .top { padding-left: 16px; padding-right: 12px }
+    header .top { gap: 8px } header .top .icon { padding: 4px 5px; font-size: 17px } header .top .icon.av { width: 30px; height: 30px; padding: 0; font-size: 13px; margin-left: 0 }
   }
 </style>
 </head>
