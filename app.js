@@ -118,7 +118,7 @@
       })
   }
   // 날짜 칸: 시트에는 날짜 값(일련번호, yyyy-mm-dd 표시)으로 쓰고, 서식이 빠져 숫자로 읽히면 'YYYY-MM-DD' 로 되돌린다
-  var DATE_HEAD = /^(날짜|등록일|수정일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일|단계 변경일|최초 컨택일|완료일)$/
+  var DATE_HEAD = /^(계약 시작일|날짜|등록일|수정일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일|단계 변경일|최초 컨택일|완료일)$/
   var EPOCH = Date.UTC(1899, 11, 30)
   function fromSerial(h, v) { return DATE_HEAD.test(h) && typeof v === 'number' && v > 0 && v < 80000 ? new Date(EPOCH + Math.round(v) * 864e5).toISOString().slice(0, 10) : v }
   function toSerial(v) {
@@ -1351,8 +1351,8 @@
   var FORM = {
     '일정': ['캘린더', '날짜', '시작', '끝', '고객명', '담당 영업', '유형', '내용', '장소', '상태', '메모'],
     '고객': ['고객명', '업종', '세부 업종', '지역', '담당 영업', '고객 담당자', '연락처', '검수일', '메모'],
-    '계약': ['고객명', '계약명', '제품', '계약금액(원)', '매입금액(원)', '인건비(원)', 'H/W(원)', '계약일', '계약 종료일', '검수일', '무상 종료일', '유지보수 금액(원/년)', '청구 주기', '다음 수금일', '구분', '계약사', '납품사', '계약 규모', '메모'],
-    '유지보수': ['고객명', '유지보수 계약명', '제품', '연도', '금액(원/년)', '전년 금액(원)', '매입금액(원)', '계약사', '자동연장', '계약일', '검수일', '시작일', '종료일', '엔지니어', '조건', '청구 주기', '계산서 메일', '발행 방법', '발행 구분', '검수 · 발행 사이트', '상태', '구축비(원)', '요율(%)', '메모'],
+    '계약': ['고객명', '계약사', '계약명', '구분', '제품', '계약 규모', '계약금액(원)', '매입금액(원)', '인건비(원)', 'H/W(원)', '유지보수 금액(원/년)', '유지보수 요율(%)', '계약일', '계약 시작일', '계약 종료일', '검수일', '무상 종료일', '다음 수금일', '메모'],
+    '유지보수': ['고객명', '계약사', '유지보수 계약명', '제품', '금액(원/년)', '전년 금액(원)', '구축비(원)', '요율(%)', '매입금액(원)', '계약일', '시작일', '종료일', '상태', '자동연장', '조건', '청구 주기', '엔지니어', '계산서 메일', '발행 방법', '발행 구분', '검수 · 발행 사이트', '메모'],
     '수금': ['고객명', '건명', '회차', '금액(원)', '청구 예정일', '수금일', '상태'],
     '영업활동': ['날짜', '고객명', '담당 영업', '유형', '내용', '다음 할 일'],
     '이슈': ['등록일', '고객명', '이슈', '구분', '담당', '상태'],
@@ -1362,9 +1362,16 @@
   }
   var ADDLABEL = { '일정': '일정 등록', '고객': '고객 등록', '계약': '계약 입력', '유지보수': '유지보수 입력', '수금': '계산서 · 수금 입력', '영업활동': '활동 남기기', '이슈': '이슈 등록', '지원이력': 'CS 기록 남기기', '영업기회': '영업기회 등록', '회의록': '회의록 등록' }
   var PICK = { '업종': '업종', '세부 업종': '세부 업종', '담당 영업': '담당 영업', '담당': '담당 영업', '청구 주기': '청구 주기', '자동연장': '자동연장' }
-  var PICK_BY = { '계약': { '구분': ['제품', '서비스'] }, '유지보수': { '상태': '유지보수 상태' }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태', '캘린더': ['영업', 'CS'] }, '이슈': { '상태': ['열림', '닫힘'] }, '영업기회': { '단계': '단계', '신규여부': '신규여부', '판매형태': '판매형태' }, '지원이력': { '유형': 'CS 유형', '상태': 'CS 상태' } }
-  var DATES = /^(최초 컨택일|완료일|날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
-  var WIDE = /^(비고|요약|후속 조치|진행 상황|내용|메모|요청 내용|조치|이슈|조건|발행 방법|다음 할 일|계약 규모)$/
+  var PICK_BY = { '계약': { '구분': ['제품', '서비스'] }, '유지보수': { '상태': '유지보수 상태', '조건': COND }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태', '캘린더': ['영업', 'CS'] }, '이슈': { '상태': ['열림', '닫힘'] }, '영업기회': { '단계': '단계', '신규여부': '신규여부', '판매형태': '판매형태' }, '지원이력': { '유형': 'CS 유형', '상태': 'CS 상태' } }
+  // 입력 창에 보일 칸 이름 — 시트 칸 이름은 그대로 둔다
+  var FLABEL = {
+    '계약': { '고객명': '고객사', '계약 규모': '유저수', '다음 수금일': '수금 예정일', '유지보수 요율(%)': '유지보수 요율(예상, %)' },
+    '유지보수': { '고객명': '고객사', '금액(원/년)': '유지보수 금액(원/년)', '전년 금액(원)': '전년 유지보수 금액(원/년)', '시작일': '계약 시작일', '종료일': '계약 종료일' }
+  }
+  var REQ = { '계약': ['계약일', '계약 시작일', '계약 종료일'] }
+  var COND = ['장애시 점검', '반기점검(원격)', '반기점검(방문)', '분기점검(원격)', '분기점검(방문)', '격월점검(원격)', '격월점검(방문)', '매월점검(원격)', '매월점검(방문)', '기타']
+  var DATES = /^(계약 시작일|최초 컨택일|완료일|날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
+  var WIDE = /^(비고|요약|후속 조치|진행 상황|내용|메모|요청 내용|조치|이슈|발행 방법|다음 할 일)$/
   // 담당 고르기 — 이슈 · CS 지원 · 일정은 영업 인력 + CS 인력(CS 지원은 CS 먼저)
   var STAFF_TABS = { '이슈': '담당', '지원이력': '담당', '일정': '담당 영업' }
   function staff(L, tab) {
@@ -1377,7 +1384,7 @@
     return readMany(['목록', '고객', '단계']).then(function (d) {
       lists = { '고객': d['고객'].rows.map(function (r) { return r['고객명'] }).filter(Boolean), _custHead: d['고객'].head, _custRows: d['고객'].rows }
       var st = d['단계'].rows.slice().sort(function (a, b) { return Number(a['순서']) - Number(b['순서']) })
-      lists['단계'] = st.map(function (x) { return x['단계'] }); lists._prob = {}; st.forEach(function (x) { lists._prob[x['단계']] = x['확률(%)'] })
+      lists['단계'] = st.map(function (x) { return x['단계'] }); lists._won = st.filter(function (x) { return x['구분'] === '수주' }).map(function (x) { return x['단계'] }); lists._prob = {}; st.forEach(function (x) { lists._prob[x['단계']] = x['확률(%)'] })
       d['목록'].head.forEach(function (h) { if (h) lists[h] = d['목록'].rows.map(function (r) { return r[h] }).filter(function (x) { return String(x).trim() }) })
       return lists
     }, function () { lists = { '고객': [] }; return lists })
@@ -1406,7 +1413,7 @@
             : WIDE.test(h) ? '<textarea id="' + id + '" rows="' + (/^(진행 상황|요청 내용|조치|메모)$/.test(h) ? 3 : 2) + '">' + esc(v) + '</textarea>'
             : '<input id="' + id + '" type="' + type + '"' + (o ? ' list="l' + i + '"' : '') + (type === 'number' ? ' inputmode="numeric" step="1"' : '') + ' value="' + esc(v) + '" autocomplete="off">' +
               (o ? '<datalist id="l' + i + '">' + o.slice(0, 400).map(function (x) { return '<option value="' + esc(x) + '">' }).join('') + '</datalist>' : '')
-          return '<div class="fld' + (WIDE.test(h) ? ' full' : '') + '"><label for="' + id + '">' + esc(tab === '영업기회' && h === '단계' ? '등급(단계)' : tab === '영업기회' && h === '금액(원)' ? '매출(원)' : tab === '영업기회' && h === '예상 계약월' ? '계약 시기(예정)' : h) + (tab === '영업기회' && h === '단계' ? ' <small>(D 30% · C 50% · B 80% · A 계약 확실)</small>' : '') + (tab === '계약' && h === '계약 종료일' ? ' <small class="req">*필수</small>' : '') + (tab === '계약' && h === '무상 종료일' ? ' <small>(검수일 → 계약 종료일 → 계약일 순으로 1년 저절로 — 직접 고쳐도 돼요)</small>' : h === '검수일' ? ' <small>(선택 — 있으면 무상 기간은 이 날부터 1년)</small>' : '') + (h === '고객명' && tab !== '고객' ? ' <small>(고객 탭 이름에서 고르기)</small>' : '') + '</label>' + input + '</div>'
+          return '<div class="fld' + (WIDE.test(h) ? ' full' : '') + '"><label for="' + id + '">' + esc(tab === '영업기회' && h === '단계' ? '등급(단계)' : tab === '영업기회' && h === '금액(원)' ? '매출(원)' : tab === '영업기회' && h === '예상 계약월' ? '계약 시기(예정)' : (FLABEL[tab] || {})[h] || h) + (tab === '영업기회' && h === '단계' ? ' <small>(D 30% · C 50% · B 80% · A 계약 확실)</small>' : '') + ((REQ[tab] || []).indexOf(h) >= 0 ? ' <small class="req">*필수</small>' : '') + (tab === '계약' && h === '무상 종료일' ? ' <small>(검수일 → 계약 종료일 → 계약일 순으로 1년 저절로 — 직접 고쳐도 돼요)</small>' : h === '검수일' ? ' <small>(선택 — 있으면 무상 기간은 이 날부터 1년)</small>' : '') + (h === '고객명' && tab !== '고객' ? ' <small>(고객 탭 이름에서 고르기)</small>' : '') + '</label>' + input + '</div>'
         }).join('') + '</div>' +
         (extra.note ? '<p class="hint">' + esc(extra.note) + '</p>' : '') +
         '<div class="row">' + (extra.back ? '<button id="fBack" class="left">' + (extra.backLabel || '← 영업기회로 돌아가기') + '</button>' : '') + (tab === '유지보수' && !extra.merge ? '<button id="toMerge" class="left" title="기존 유지보수 계약에 금액 · 기간을 더함(따로 계약이면 그냥 저장)">합산 →</button>' : '') + (tab === '영업기회' ? '<button id="toK" class="left">계약으로 전환 →</button>' : '') +
@@ -1489,6 +1496,11 @@
           }
         }, function (e) { if (e.message !== 'auth') toast('유지보수 탭을 읽지 못했어요 — ' + e.message) })
       }
+      if (tab === '계약') {  // 유지보수 요율(예상)을 넣으면 유지보수 금액 = 계약금액 × 요율(비어 있거나 저절로 넣은 값일 때만)
+        var ka = fields.indexOf('계약금액(원)'), kr = fields.indexOf('유지보수 요율(%)'), km = fields.indexOf('유지보수 금액(원/년)'), kauto = { v: '' }
+        var kcalc = function () { if (ka < 0 || kr < 0 || km < 0) return; var M = $('#f' + km, d); if (M.value !== '' && M.value !== kauto.v) return; var a = +$('#f' + ka, d).value || 0, rt = +$('#f' + kr, d).value || 0; kauto.v = a && rt ? String(Math.round(a * rt / 100)) : ''; M.value = kauto.v }
+        ;[ka, kr].forEach(function (k) { if (k >= 0) $('#f' + k, d).addEventListener('input', kcalc) })
+      }
       if (tab === '영업기회') {  // 단계를 바꾸면 확률도 단계표 값으로
         var si = fields.indexOf('단계'), pi = fields.indexOf('확률(%)')
         if (si >= 0 && pi >= 0) $('#f' + si, d).onchange = function () { var p = L._prob[this.value]; if (p !== undefined && p !== '') $('#f' + pi, d).value = p }
@@ -1498,12 +1510,17 @@
       d.onclick = function (e) { if (e.target === d) d.remove() }
       $('#fSave', d).onclick = function () {
         var got = collect()
+        // 영업기회를 계약(수주) 단계로 바꿔 저장하면 — 바로 저장하지 않고 「계약 등록」 창으로(거기서 등록해야 고객이 된다)
+        if (tab === '영업기회' && !extra.opp && (L._won || []).indexOf(got['단계']) >= 0 && (!r || r['단계'] !== got['단계'])) { toast('계약 등록 창으로 넘어가요 — 여기서 등록하면 고객이 돼요'); $('#toK', d).click(); return }
         // 만료 임박은 종료일로 정해지는 표시 — 시트에는 원래 상태(계약 중 · 무상)로 둔다
         if (tab === '유지보수' && got['상태'] === '만료 임박') got['상태'] = r && /^(계약 중|무상)$/.test(r['상태']) ? r['상태'] : '계약 중'
         if (tab === '영업기회' && head.indexOf('등급') >= 0) got['등급'] = got['단계']
         var need = tab === '고객' ? '고객명' : (tab === '일정' ? '날짜' : '고객명')
         if (!got[need]) { toast(need + '을(를) 넣어 주세요'); return }
-        if (tab === '계약' && !r && fields.indexOf('계약 종료일') >= 0 && !got['계약 종료일']) { toast('계약 종료일을 넣어 주세요(필수)'); $('#f' + fields.indexOf('계약 종료일'), d).focus(); return }
+        var miss = !r ? (REQ[tab] || []).filter(function (h) { return fields.indexOf(h) >= 0 && !got[h] })[0] : null
+        if (miss) { toast(((FLABEL[tab] || {})[miss] || miss) + '을(를) 넣어 주세요(필수)'); $('#f' + fields.indexOf(miss), d).focus(); return }
+        // 유지보수 「연도」는 입력 창에서 뺐다 — 새 줄은 계약 시작일의 해로
+        if (tab === '유지보수' && !r && head.indexOf('연도') >= 0) got['연도'] = String(got['시작일'] || got['계약일'] || today()).slice(0, 4)
         if (tab === '일정' && !got['내용'] && !got['고객명']) { toast('고객명이나 내용을 넣어 주세요'); return }
         var newCust = got['고객명'] && tab !== '고객' && L['고객'].indexOf(got['고객명']) < 0
         if (newCust && tab === '지원이력') { if (!confirm('「' + got['고객명'] + '」은 고객 탭에 없는 업체예요.\n고객 탭에도 새 고객으로 등록하고 저장할까요?')) return }
@@ -1572,17 +1589,6 @@
           var row = head.map(function (h) { var v = h in upd ? upd[h] : (src[h] == null ? '' : src[h]); return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v })
           return api('/values/' + rng('유지보수', 'A' + src._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [row] } }).then(function () {
             append('변경기록', [nowKst(), auth.me.name + '(화면)', '유지보수', src._row, '고침: 상태=해지(이전 계약) (' + n + '행에 합산)']).catch(function () {}); return n })
-        })
-        // 단계만 「계약」(수주)으로 바꿔 저장해도 계약 탭에 한 줄 — 그래야 고객 수 · 통계에 들어간다(「계약으로 전환」 단추를 쓰면 그쪽에서 만든다)
-        if (tab === '영업기회' && !extra.opp && got['단계'] && (!r || r['단계'] !== got['단계'])) save = save.then(function (n) {
-          return readMany(['계약', '단계']).then(function (d) {
-            var won = d['단계'].rows.some(function (x) { return x['단계'] === got['단계'] && x['구분'] === '수주' }); if (!won) return n
-            var kv = wonContract(got, n, d['계약'].rows); if (!kv) return n
-            return append('계약', d['계약'].head.map(function (h) { var v = h in kv ? kv[h] : ''; return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v })).then(function () {
-              append('변경기록', [nowKst(), auth.me.name + '(화면)', '계약', '', '추가: ' + kv['고객명'] + ' · ' + kv['계약명'] + ' (영업기회 ' + n + '행 계약 단계에서)']).catch(function () {})
-              toast('계약 탭에도 한 줄 넣었어요 — 계약일 · 검수일은 날인 · 검수 뒤 채워 주세요'); return n
-            })
-          }, function () { return n })
         })
         if (newCust && (tab === '영업기회' || tab === '지원이력' || extra.opp)) save = save.then(function (n) {
           var got0 = got; got = extra.opp ? extra.opp.cur : got
@@ -2186,6 +2192,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { custSplit: custSplit, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { custSplit: custSplit, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
