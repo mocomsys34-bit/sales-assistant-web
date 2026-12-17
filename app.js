@@ -1210,7 +1210,7 @@
       }
     }, function (e) { d.remove(); if (e.message !== 'auth' && e.message !== 'access') toast('불러오지 못했어요 — ' + e.message) })
   }
-  var MRANK = ['만료 임박', '계약 중', '기간 만료', '무상', '미계약', '해지(이전 계약)', '납품 중']
+  var MRANK = ['만료 임박', '계약 중', '기간 만료', '무상', '납품 중', '미계약', '해지(이전 계약)']
   // 화면 이름 — 시트에는 짧은 값(계약 중 · 무상 · 미계약 · 해지(이전 계약))이 그대로 들어 있다
   var MORDER = ['계약 중', '무상', '미계약', '만료 임박', '기간 만료', '해지(이전 계약)', '납품 중']
   var MLABEL = { '납품 중': '납품 중(계약 · 무상 전)', '계약 중': '유상 유지보수', '무상': '무상 유지보수', '미계약': '유지보수 미계약', '해지(이전 계약)': '기타' }
@@ -1223,6 +1223,8 @@
     rows.forEach(function (r) {
       var s = r['상태'] || '미계약', e = String(r['종료일'] || '').slice(0, 10)
       r._s = s
+      // 다시 산 고객(미계약 → 새 계약) — 무상 줄 시작일(검수일 · 계약 종료일 다음 날)이 아직 안 왔으면 「납품 중」, 그날부터 무상
+      if (s === '무상' && /^\d{4}-\d{2}-\d{2}/.test(String(r['시작일'] || '')) && String(r['시작일']).slice(0, 10) > t) { r._s = '납품 중'; return }
       if (!/^(계약 중|무상)$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return
       var next = by[r['고객명']].some(function (x) { return x !== r && /^(계약 중|무상)$/.test(x['상태']) && String(x['시작일'] || '') > e })
       if (next) return
@@ -1565,7 +1567,8 @@
             }))
           }).then(function () { return n }, function () { return n })
         })
-        if (extra.opp && got['무상 종료일']) save = save.then(function (n) {  // 새 계약 → 고객 탭에 「무상 유지보수」로 보이게 무상 줄 하나
+        // 새 계약(영업기회 전환이든 계약 탭에서 바로든) → 무상 줄 하나: 시작 전엔 「납품 중」, 검수일 · 계약 종료일 다음 날부터 「무상」 — 미계약이던 고객도 이렇게 다시 계약 고객이 된다
+        if ((extra.opp || (tab === '계약' && !r)) && got['무상 종료일'] && got['구분'] !== '서비스') save = save.then(function (n) {
           var s0 = got['검수일'] || (got['계약 종료일'] ? new Date(Date.parse(got['계약 종료일']) + 864e5).toISOString().slice(0, 10) : got['계약일'])
           var mv = { '고객명': got['고객명'], '유지보수 계약명': (got['계약명'] || '') + ' — 무상', '제품': got['제품'] || '', '연도': String(s0 || '').slice(0, 4), '시작일': s0, '종료일': got['무상 종료일'], '검수일': got['검수일'] || '', '상태': '무상', '메모': '영업기회에서 계약 전환 (계약 ' + n + '행)' }
           return api('/values/' + rng('유지보수', 'A1:AZ1')).then(function (j) {
