@@ -1965,15 +1965,16 @@
   }
   // 고객 나눔 한 줄 — 전체 고객 = 계약 중 + 기간 만료 + 무상 + 미계약 + 유지보수 기록 없음(대시보드 탭 핵심 숫자에서)
   function custSplit(kp) {
-    var v = function (pre) { var r = (kp || []).filter(function (x) { return String(x[0]).indexOf(pre) === 0 })[0]; return r ? Number(String(r[1]).replace(/[^\d.-]/g, '')) || 0 : null }
-    var all = v('전체 고객'), parts = [['계약 중', v('유지보수 계약 중')], ['기간 만료', v('기간 만료')], ['무상', v('무상 유지보수')], ['미계약', v('유지보수 미계약')], ['유지보수 기록 없음', v('유지보수 기록 없음')]]
+    var row = function (pre) { return (kp || []).filter(function (x) { return String(x[0]).indexOf(pre) === 0 })[0] }
+    var v = function (pre) { var r = row(pre); return r ? Number(String(r[1]).replace(/[^\d.-]/g, '')) || 0 : null }
+    var all = v('전체 고객'), parts = [['유지보수 중', v('유지보수 중')], ['기간 만료', v('기간 만료')], ['미계약', v('유지보수 미계약')], ['구매 전', v('구매 전')]]
     if (all == null || parts.some(function (p) { return p[1] == null })) return ''
     var sum = parts.reduce(function (a, p) { return a + p[1] }, 0)
     return '<p class="hint">전체 고객 ' + all + '곳 = ' + parts.map(function (p) { return p[0] + ' ' + p[1] }).join(' + ') + (sum === all ? '' : ' (합 ' + sum + ' — 맞지 않음, 확인 필요)') +
-      '. 「유지보수 중」(갱신 챙길 곳) = 계약 중 + 기간 만료. 미계약 = 제품은 샀지만 유지보수 계약이 없는 곳, 기록 없음 = 영업 중(영업기회만)이거나 유지보수 줄이 아직 없는 곳.</p>'
+      '. 유지보수 중 = 유상 계약 중 + 무상. 종료일이 지나면(새 계약이 없으면) 기간 만료로 저절로 넘어가요. 미계약 = 제품은 샀지만 유지보수를 안 하는 곳(무상이 끝나고 3년 넘게 전환 안 함 포함), 구매 전 = 영업기회만 있는 영업 중 고객.</p>'
   }
   function showSummary() {
-    var R = ['A3:B3', 'A6:C16', 'E5:H12', 'A17:D30', 'E17:G24', 'E26:G40', 'J5:O80']
+    var R = ['A3:B3', 'A6:C15', 'E5:H12', 'A17:D30', 'E17:G24', 'E26:G40', 'J5:O80']
     api('/values:batchGet?' + R.map(function (a) { return 'ranges=' + rng('대시보드', a) }).join('&') + '&valueRenderOption=FORMATTED_VALUE').then(function (j) {
       if (view !== 'dash') return
       var V = (j.valueRanges || []).map(function (x) { return (x.values || []).filter(function (r) { return r.some(function (c) { return String(c).trim() }) }) })
