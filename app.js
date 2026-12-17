@@ -525,10 +525,11 @@
     var same = curTab === tab
     // 영업기회는 단계표(「단계」 탭)도 함께 읽어 진행 중 합계 · 정렬을 단계표대로(단계 이름을 코드에 박지 않음)
     var load = tab === '영업기회' ? readMany(['영업기회', '단계']).then(function (d) { var t = d['영업기회']; t.stages = d['단계'].rows; return t })
-      : tab === '고객' ? readMany(['고객', '유지보수']).then(function (d) {  // (고객마다 유지보수 상태 — 계약 중 > 기간 만료 > 유지보수 전 > 무상 > 미계약 > 해지)
+      : tab === '고객' ? readMany(['고객', '유지보수', '계약']).then(function (d) {  // (고객마다 유지보수 상태 — 계약 중 > 기간 만료 > 유지보수 전 > 무상 > 미계약 > 해지)
         var t = d['고객'], best = {}
         markM(d['유지보수'].rows).forEach(function (r) { var k = r['고객명'], s = r._s; if (!best[k] || MRANK.indexOf(s) < MRANK.indexOf(best[k])) best[k] = s })
-        t.rows.forEach(function (r) { r._m = best[r['고객명']] || '미계약' }); return t })
+        var buy = buyers(d['계약'].rows, d['유지보수'].rows)
+        t.rows.forEach(function (r) { r._m = best[r['고객명']] || (buy[r['고객명']] ? '납품 중' : '구매 전') }); return t })
       : tab === '유지보수' ? readTab(tab).then(function (t) { markM(t.rows); return t })
       : readTab(tab)
     load.then(function (t) {
@@ -571,8 +572,8 @@
         extra += '<select id="ind"><option value="">업종 전체</option>' + inds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + cnt[k] + ')</option>' }).join('') + '</select><select id="sub" disabled><option value="">세부 업종 전체</option></select>'
       }
       if (tab === '유지보수') extra += '<div class="filters"><span class="seg small" id="mMode"><button data-m="list"' + (mMode === 'list' ? ' class="on"' : '') + '>목록</button><button data-m="fc"' + (mMode === 'fc' ? ' class="on"' : '') + '>연도별 예상 금액</button></span></div>'
-      if (tab === '유지보수' || tab === '고객') extra += '<div class="filters"><select id="mst"><option value="">' + (tab === '고객' ? '유지보수 · 전체' : '전체') + '</option>' +
-        MORDER.filter(function (s) { return tab !== '고객' || s !== '해지(이전 계약)' }).map(function (s) { return '<option value="' + esc(s) + '">' + (tab === '고객' ? '유지보수 · ' : '') + esc(mlabel(s)) + (s === '만료 임박' ? ' (60일 안에 끝남)' : s === '기간 만료' ? ' (끝났는데 갱신 안 됨)' : '') + '</option>' }).join('') + (tab === '유지보수' ? '<option value="_plan">갱신 예정 있음 (예정현황)</option><option value="_mm">합산/별도 확인 필요</option>' : '') + '</select></div>'
+      if (tab === '유지보수' || tab === '고객') extra += '<div class="filters"><select id="mst"><option value="">' + (tab === '고객' ? '고객 전체(구매 전 빼고)' : '전체') + '</option>' +
+        MORDER.filter(function (s) { return tab !== '고객' || s !== '해지(이전 계약)' }).map(function (s) { return '<option value="' + esc(s) + '">' + (tab === '고객' ? '유지보수 · ' : '') + esc(mlabel(s)) + (s === '만료 임박' ? ' (60일 안에 끝남)' : s === '기간 만료' ? ' (끝났는데 갱신 안 됨)' : '') + '</option>' }).join('') + (tab === '고객' ? '<option value="구매 전">구매 전 — 영업기회만 (아직 고객 아님)</option><option value="_all">모두(구매 전 포함)</option>' : '') + (tab === '유지보수' ? '<option value="_plan">갱신 예정 있음 (예정현황)</option><option value="_mm">합산/별도 확인 필요</option>' : '') + '</select></div>'
       extra = extra.replace(/<select\b[\s\S]*?<\/select>/g, function (s) { return '<span class="selw">' + s + '</span>' })
       var top = tab === '회의록' ? '<p class="hint">회의 녹음을 채팅의 📎 단추로 올리면 영업 비서가 받아써서 이 탭에 회의록을 남기고, 고객 · 이슈 · 영업기회도 등록합니다. 녹음 없이 적을 때는 「＋ 회의록 등록」.</p>' : ''
       main.innerHTML = top + '<div class="list"><div class="tools"><input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra +
@@ -624,10 +625,11 @@
         if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs }) }
         if (tab === '유지보수' || tab === '고객') {
           var ms = $('#mst').value, mstat = function (r) { return tab === '고객' ? r._m : (r._s || r['상태'] || '미계약') }
+          if (tab === '고객' && ms !== '구매 전' && ms !== '_all') xs = xs.filter(function (r) { return r._m !== '구매 전' })
           if (ms === '_plan') xs = xs.filter(function (r) { return String(r['갱신 예정'] || '').trim() })
           else if (ms === '_mm') xs = xs.filter(function (r) { return /확인/.test(String(r['유지보수 방식'] || '')) })
           else if (ms === '해지(이전 계약)') xs = xs.filter(function (r) { return MORDER.slice(0, 5).indexOf(mstat(r)) < 0 })
-          else if (ms) xs = xs.filter(function (r) { return mstat(r) === ms })
+          else if (ms && ms !== '_all') xs = xs.filter(function (r) { return mstat(r) === ms })
         }
         shown = xs
         var sum = xs.length + '건'
@@ -645,6 +647,11 @@
             var ns = gx.reduce(function (s, r) { return s + (Number(r['순매출(원)'] !== '' ? r['순매출(원)'] : r['금액(원)']) || 0) }, 0); acc += ns; var e = ns * prob[g] / 100; tE += e
             return '<tr><td><span class="badge b-' + bc(g) + '">' + esc(g) + '</span></td><td>' + gx.length + '</td><td>' + money(sumOf(gx, '금액(원)')) + '</td><td>' + money(ns) + '</td><td>' + money(acc) + '</td><td>' + prob[g] + '%</td><td>' + money(Math.round(e)) + '</td></tr>'
           }).join('') + '<tr class="tot"><td>합계</td><td></td><td></td><td></td><td>' + money(acc) + '</td><td></td><td>' + money(Math.round(tE)) + '</td></tr></table></div>'
+          // 수주 · 실주 — 끝난 건(계약 · 실주) 중 계약 비율. 담당별(담당을 골랐으면 사업연도별)
+          var wl = winLoss(plan, st, ow ? '사업연도' : '담당 영업')
+          sum += '<h4 class="wlh">계약 전환 · 실주 <small class="muted">(' + (oy ? oy + '년 · ' : '') + (ow ? ow : '담당별') + ')</small></h4><div class="tblwrap gsum"><table class="tbl"><tr><th>' + (ow ? '사업연도' : '담당') + '</th><th>전체</th><th>계약</th><th>실주</th><th>진행 중</th><th>계약 전환율</th><th>계약 금액</th><th>실주 금액</th></tr>' +
+            wl.map(function (x) { return '<tr' + (x.tot ? ' class="tot"' : '') + '><td>' + esc(x.k) + '</td><td>' + x.all + '</td><td>' + x.won + '</td><td>' + x.lost + '</td><td>' + x.open + '</td><td>' + (x.rate == null ? '–' : x.rate + '%') + '</td><td>' + money(x.wonAmt) + '</td><td>' + money(x.lostAmt) + '</td></tr>' }).join('') +
+            '</table></div><p class="hint">계약 전환율 = 끝난 건(계약 + 실주) 중 계약. 진행 중인 건은 빼고 셉니다. 실주로 넘길 때 「다음 할 일」이나 「비고」에 이유를 적어 두면 나중에 실주 이유도 볼 수 있어요.</p>'
         }
         if (tab === '지원이력') sum = xs.length + '건 <span class="muted">· 안 끝난 것 ' + xs.filter(function (r) { return r['상태'] !== '완료' }).length + '건</span>'
         if (tab === '이슈') sum = '열림 ' + xs.filter(function (r) { return r['상태'] !== '닫힘' }).length + '건 <span class="muted">(전체 ' + xs.length + '건)</span>'
@@ -1208,10 +1215,10 @@
       }
     }, function (e) { d.remove(); if (e.message !== 'auth' && e.message !== 'access') toast('불러오지 못했어요 — ' + e.message) })
   }
-  var MRANK = ['만료 임박', '계약 중', '기간 만료', '무상', '미계약', '해지(이전 계약)']
+  var MRANK = ['만료 임박', '계약 중', '기간 만료', '무상', '미계약', '해지(이전 계약)', '납품 중']
   // 화면 이름 — 시트에는 짧은 값(계약 중 · 무상 · 미계약 · 해지(이전 계약))이 그대로 들어 있다
-  var MORDER = ['계약 중', '무상', '미계약', '만료 임박', '기간 만료', '해지(이전 계약)']
-  var MLABEL = { '계약 중': '유상 유지보수', '무상': '무상 유지보수', '미계약': '유지보수 미계약', '해지(이전 계약)': '기타' }
+  var MORDER = ['계약 중', '무상', '미계약', '만료 임박', '기간 만료', '해지(이전 계약)', '납품 중']
+  var MLABEL = { '납품 중': '납품 중(계약 · 무상 전)', '계약 중': '유상 유지보수', '무상': '무상 유지보수', '미계약': '유지보수 미계약', '해지(이전 계약)': '기타' }
   function mlabel(s) { return MLABEL[s] || s }
   // 화면에 보이는 유지보수 상태(r._s) — 시트 「상태」는 그대로 두고, 날짜로 판정:
   //  계약 중 · 무상인데 종료일이 지났으면 「기간 만료」, 60일 안에 끝나면 「만료 임박」(같은 고객의 다음 계약이 이어 있으면 빼고)
@@ -1228,6 +1235,29 @@
       else if (e <= lim) r._s = '만료 임박'
     })
     return rows
+  }
+  // 고객 = 계약(납품) 또는 유지보수 기록이 한 줄이라도 있는 곳. 영업기회만 있는 곳은 「구매 전」 — 고객 수 · 통계에 넣지 않는다
+  function buyers(contracts, maints) {
+    var o = {}; (contracts || []).concat(maints || []).forEach(function (r) { var n = String(r['고객명'] || '').trim(); if (n) o[n] = 1 }); return o
+  }
+  // 영업기회 수주 · 실주 집계 — 단계표 「구분」: 수주 = 계약, 종료 = 실주(단계 이름을 코드에 박지 않음)
+  function winLoss(rows, stages, key) {
+    var kind = {}; (stages || []).forEach(function (x) { kind[x['단계']] = x['구분'] })
+    var by = {}, tot = { k: '합계', tot: 1, all: 0, won: 0, lost: 0, open: 0, wonAmt: 0, lostAmt: 0 }
+    ;(rows || []).forEach(function (r) {
+      var k = String(r[key] || '').trim() || '(없음)', o = by[k] = by[k] || { k: k, all: 0, won: 0, lost: 0, open: 0, wonAmt: 0, lostAmt: 0 }
+      var c = kind[r['단계']], a = Number(r['금액(원)']) || 0
+      ;[o, tot].forEach(function (x) { x.all++; if (c === '수주') { x.won++; x.wonAmt += a } else if (c === '종료') { x.lost++; x.lostAmt += a } else x.open++ })
+    })
+    return Object.keys(by).sort().map(function (k) { return by[k] }).concat([tot]).map(function (x) { x.rate = x.won + x.lost ? Math.round(x.won * 1000 / (x.won + x.lost)) / 10 : null; return x })
+  }
+  // 계약(수주)이 된 영업기회 → 계약 탭에 넣을 값. 같은 고객 · 같은 계약명이 이미 있으면 null
+  function wonContract(o, row, contracts) {
+    var name = String(o['고객명'] || '').trim(), title = String(o['건명'] || '').trim() || name; if (!name) return null
+    var mine = (contracts || []).filter(function (k) { return String(k['고객명'] || '').trim() === name })
+    if (mine.some(function (k) { return String(k['계약명'] || '').trim() === title })) return null
+    return { '고객명': name, '계약명': title, '제품': o['제품'] || '', '계약금액(원)': o['금액(원)'] || '', '매입금액(원)': o['매입(원)'] || '', '순매출(원)': o['순매출(원)'] || '',
+      '신규여부': mine.length ? '기존' : '신규', '메모': '영업기회 ' + row + '행에서 계약으로' + (o['사업연도'] ? ' · 사업연도 ' + o['사업연도'] : '') + ' — 계약일 · 검수일 · 무상 종료일은 날인 · 검수 뒤 채움' }
   }
   function LIVE(r) { return r['상태'] === '계약 중' || r['상태'] === '기간 만료' ? 1 : 0 }
   function dayLabel(d) {
@@ -1503,6 +1533,17 @@
             return n
           })
         })
+        // 단계만 「계약」(수주)으로 바꿔 저장해도 계약 탭에 한 줄 — 그래야 고객 수 · 통계에 들어간다(「계약으로 전환」 단추를 쓰면 그쪽에서 만든다)
+        if (tab === '영업기회' && !extra.opp && got['단계'] && (!r || r['단계'] !== got['단계'])) save = save.then(function (n) {
+          return readMany(['계약', '단계']).then(function (d) {
+            var won = d['단계'].rows.some(function (x) { return x['단계'] === got['단계'] && x['구분'] === '수주' }); if (!won) return n
+            var kv = wonContract(got, n, d['계약'].rows); if (!kv) return n
+            return append('계약', d['계약'].head.map(function (h) { var v = h in kv ? kv[h] : ''; return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v })).then(function () {
+              append('변경기록', [nowKst(), auth.me.name + '(화면)', '계약', '', '추가: ' + kv['고객명'] + ' · ' + kv['계약명'] + ' (영업기회 ' + n + '행 계약 단계에서)']).catch(function () {})
+              toast('계약 탭에도 한 줄 넣었어요 — 계약일 · 검수일은 날인 · 검수 뒤 채워 주세요'); return n
+            })
+          }, function () { return n })
+        })
         if (newCust && (tab === '영업기회' || tab === '지원이력' || extra.opp)) save = save.then(function (n) {
           var got0 = got; got = extra.opp ? extra.opp.cur : got
           var cv = tab === '지원이력' ? { '고객명': got['고객명'], '고객 담당자': got['요청자'] ? got['요청자'] + '(CS)' : '', '최근 CS': [got['날짜'], got['유형'], String(got['요청 내용'] || '').slice(0, 60)].filter(Boolean).join(' · '), '메모': 'CS 기록에서 등록', '등록일': toSerial(today()) }
@@ -1548,20 +1589,26 @@
   }
   // 「실적」 탭(계약 한 건 한 줄) → 연도별 고객 · 건수 · 유지보수 유지율
   function statCust(rows) {
-    var first = {}, by = {}
+    var first = {}, by = {}, mMin = {}, mMax = {}
     rows.forEach(function (r) {
       if (r['상태'] !== '계약') return
       var y = Number(r['연도']), c = r['고객명'] || r['엑셀 고객명']; if (!y || !c) return
-      var o = by[y] = by[y] || { n: { '제품': 0, '서비스': 0, '유지보수': 0 }, cust: {}, m: {}, mamt: 0 }
+      var o = by[y] = by[y] || { n: { '제품': 0, '서비스': 0, '유지보수': 0 }, cust: {}, amt: {}, prod: {}, m: {}, mamt: 0 }
       var k = DCAT.indexOf(r['구분']) >= 0 ? r['구분'] : '제품'
-      if (k !== '유지보수' && nz(r['매출액(원)'])) { o.n[k]++; o.cust[c] = 1; if (!(c in first) || first[c] > y) first[c] = y }
-      if (k === '유지보수' && nz(r['인식 매출(원)'])) { o.m[c] = (o.m[c] || 0) + nz(r['인식 매출(원)']); o.mamt += nz(r['인식 매출(원)']); o.n['유지보수'] += 0 }
+      if (k !== '유지보수' && nz(r['매출액(원)'])) { o.n[k]++; o.cust[c] = 1; o.amt[c] = (o.amt[c] || 0) + nz(r['매출액(원)']); if (k === '제품') o.prod[c] = 1; if (!(c in first) || first[c] > y) first[c] = y }
+      if (k === '유지보수' && nz(r['인식 매출(원)'])) { o.m[c] = (o.m[c] || 0) + nz(r['인식 매출(원)']); o.mamt += nz(r['인식 매출(원)']); if (!(c in mMin) || mMin[c] > y) mMin[c] = y; if (!(c in mMax) || mMax[c] < y) mMax[c] = y }
       if (k === '유지보수' && nz(r['매출액(원)']) && r['계약일'] && String(r['계약일']).slice(0, 4) === String(y)) o.n['유지보수']++
     })
     return Object.keys(by).map(Number).sort().map(function (y) {
-      var o = by[y], prev = by[y - 1], mc = Object.keys(o.m)
+      var o = by[y], prev = by[y - 1], mc = Object.keys(o.m), bk = Object.keys(o.cust)
       var keep = prev ? Object.keys(prev.m).filter(function (c) { return c in o.m }).length : null
-      return { y: y, n: o.n, buyers: Object.keys(o.cust).length, fresh: Object.keys(o.cust).filter(function (c) { return first[c] === y }).length,
+      // 추가 구매 = 그 해 산 고객 중 전에도 산 적 있는 곳(재구매) · 그 금액
+      var again = bk.filter(function (c) { return first[c] < y }), allAmt = bk.reduce(function (a, c) { return a + o.amt[c] }, 0), againAmt = again.reduce(function (a, c) { return a + o.amt[c] }, 0)
+      // 무상 → 유상 전환 = 그 해 처음 제품을 산 고객(유지보수 기록도 그 전엔 없던 곳) 중 그 뒤 유상 유지보수 매출이 생긴 곳
+      var coh = Object.keys(o.prod).filter(function (c) { return first[c] === y && !(mMin[c] < y) }), conv = coh.filter(function (c) { return mMax[c] >= y })
+      return { y: y, n: o.n, buyers: bk.length, fresh: bk.filter(function (c) { return first[c] === y }).length,
+        again: again.length, againAmt: againAmt, againShare: allAmt ? Math.round(againAmt * 1000 / allAmt) / 10 : null,
+        coh: coh.length, conv: conv.length, convRate: coh.length ? Math.round(conv.length * 1000 / coh.length) / 10 : null,
         mcust: mc.length, mamt: o.mamt, mavg: mc.length ? Math.round(o.mamt / mc.length) : 0,
         keep: keep, keepRate: prev && Object.keys(prev.m).length ? Math.round(keep * 1000 / Object.keys(prev.m).length) / 10 : null,
         lost: prev ? Object.keys(prev.m).filter(function (c) { return !(c in o.m) }).length : null,
@@ -1641,6 +1688,15 @@
         '<div><span>' + (lc.y || '') + ' 제품 · 서비스 구매 고객</span><b>' + (lc.buyers || 0) + '곳<small> 그중 신규 ' + (lc.fresh || 0) + '곳</small></b></div>' +
         '<div><span>' + (lc.y || '') + ' 제품 · 서비스 계약</span><b>' + (((lc.n || {})['제품'] || 0) + ((lc.n || {})['서비스'] || 0)) + '건<small> 제품 ' + ((lc.n || {})['제품'] || 0) + ' · 서비스 ' + ((lc.n || {})['서비스'] || 0) + '</small></b></div></div>' +
         '<p class="hint">구매 고객은 곳 수, 계약은 건수예요 — 한 고객이 제품과 서비스를 함께 사거나 여러 건 계약하면 건수가 곳 수보다 많아요. 유지보수 계약은 건수에 넣지 않아요.</p>'
+      // 무상 → 유상 전환은 무상 기간(보통 1년)이 지나야 알 수 있어 2년 전 신규 고객으로 본다
+      var cv = cs.filter(function (o) { return o.y <= (lc.y || 0) - 2 && o.coh }).slice(-1)[0] || {}
+      h += '<div class="kpi">' +
+        '<div><span>' + (lc.y || '') + ' 추가 구매(기존 고객 재구매)</span><b>' + (lc.again || 0) + '곳<small> 매출의 ' + (lc.againShare == null ? '–' : lc.againShare + '%') + ' · ' + eok(lc.againAmt) + '</small></b></div>' +
+        '<div><span>무상 → 유상 전환율 (' + (cv.y || '–') + '년 신규 제품 고객)</span><b>' + (cv.convRate == null ? '–' : cv.convRate + '%') + '<small> ' + (cv.coh ? cv.conv + ' / ' + cv.coh + '곳' : '') + '</small></b></div></div>' +
+        '<p class="hint">추가 구매 = 그 해 제품 · 서비스를 산 고객 중 전에도 산 적 있는 곳. 무상 → 유상 전환율 = 그 해 처음 제품을 산 고객 중 그 뒤 유상 유지보수 매출이 생긴 곳의 비율 — 무상 기간이 끝나야 알 수 있어 최근 1~2년은 낮게 보여요.</p>'
+      h += '<h4>추가 구매 · 무상 → 유상 전환</h4><div class="tw"><table class="tbl num"><tr><th>연도</th><th>구매 고객</th><th>신규</th><th>추가 구매</th><th>추가 구매 매출</th><th>매출 중 추가 구매</th><th>신규 제품 고객</th><th>유상 전환</th><th>전환율</th></tr>' +
+        cs.slice().reverse().map(function (o) { var fresh2 = o.y > (lc.y || 0) - 2
+          return '<tr><td>' + o.y + '</td><td>' + o.buyers + '</td><td>' + o.fresh + '</td><td>' + o.again + '</td><td>' + money(o.againAmt) + '</td><td>' + (o.againShare == null ? '–' : o.againShare + '%') + '</td><td>' + o.coh + '</td><td>' + o.conv + '</td><td>' + (o.convRate == null ? '–' : o.convRate + '%' + (fresh2 ? '<small> 무상 중일 수 있음</small>' : '')) + '</td></tr>' }).join('') + '</table></div>'
       h += '<h4>유지보수 고객 수 · 유지율</h4>' + svgBars(cs.map(function (o) { return o.y }), [{ name: '유지보수 고객(곳)', color: DCOL['유지보수'], vals: cs.map(function (o) { return o.mcust }) }, { name: '신규 구매 고객(곳)', color: DCOL['제품'], vals: cs.map(function (o) { return o.fresh }) }], false, null, '곳')
       h += '<h4>연도별 고객 · 건수</h4><div class="tw"><table class="tbl num"><tr><th>연도</th><th>제품 건</th><th>서비스 건</th><th>구매 고객</th><th>신규 고객</th><th>유지보수 고객</th><th>유지보수 인식</th><th>고객당 평균</th><th>전년 유지율</th><th>이탈</th><th>새로</th></tr>' +
         cs.slice().reverse().map(function (o) { return '<tr><td>' + o.y + '</td><td>' + o.n['제품'] + '</td><td>' + o.n['서비스'] + '</td><td>' + o.buyers + '</td><td>' + o.fresh + '</td><td>' + o.mcust + '</td><td>' + money(o.mamt) + '</td><td>' + money(o.mavg) + '</td><td>' + (o.keepRate == null ? '–' : o.keepRate + '%') + '</td><td>' + (o.lost == null ? '–' : o.lost) + '</td><td>' + (o.gain == null ? '–' : o.gain) + '</td></tr>' }).join('') + '</table></div>'
@@ -1967,11 +2023,11 @@
   function custSplit(kp) {
     var row = function (pre) { return (kp || []).filter(function (x) { return String(x[0]).indexOf(pre) === 0 })[0] }
     var v = function (pre) { var r = row(pre); return r ? Number(String(r[1]).replace(/[^\d.-]/g, '')) || 0 : null }
-    var all = v('전체 고객'), parts = [['유지보수 중', v('유지보수 중')], ['기간 만료', v('기간 만료')], ['미계약', v('유지보수 미계약')], ['구매 전', v('구매 전')]]
+    var all = v('전체 고객'), pre = v('(고객 아님)'), parts = [['유지보수 중', v('유지보수 중')], ['기간 만료', v('기간 만료')], ['미계약', v('유지보수 미계약')], ['납품 중', v('납품 중')]].filter(function (p, i) { return i < 3 || p[1] })
     if (all == null || parts.some(function (p) { return p[1] == null })) return ''
     var sum = parts.reduce(function (a, p) { return a + p[1] }, 0)
     return '<p class="hint">전체 고객 ' + all + '곳 = ' + parts.map(function (p) { return p[0] + ' ' + p[1] }).join(' + ') + (sum === all ? '' : ' (합 ' + sum + ' — 맞지 않음, 확인 필요)') +
-      '. 유지보수 중 = 유상 계약 중 + 무상. 종료일이 지나면(새 계약이 없으면) 기간 만료로 저절로 넘어가요. 미계약 = 제품은 샀지만 유지보수를 안 하는 곳(무상이 끝나고 3년 넘게 전환 안 함 포함), 구매 전 = 영업기회만 있는 영업 중 고객.</p>'
+      '. 유지보수 중 = 유상 계약 중 + 무상. 종료일이 지나면(새 계약이 없으면) 기간 만료로 저절로 넘어가요. 미계약 = 제품은 샀지만 유지보수를 안 하는 곳(무상이 끝나고 3년 넘게 전환 안 함 포함).' + (pre ? ' 영업기회만 있는 ' + pre + '곳(구매 전)은 아직 고객이 아니라 빼고 셉니다 — 계약으로 넘어가면 저절로 고객이 돼요.' : '') + '</p>'
   }
   function showSummary() {
     var R = ['A3:B3', 'A6:C15', 'E5:H12', 'A17:D30', 'E17:G24', 'E26:G40', 'J5:O80']
@@ -2090,6 +2146,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { custSplit: custSplit, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { custSplit: custSplit, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
