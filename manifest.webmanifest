@@ -1,13 +1,19 @@
 {
-  "name": "영업 비서",
-  "short_name": "영업 비서",
-  "start_url": "./",
-  "scope": "./",
+  "id": "/sales-assistant-web/",
+  "name": "영업비서",
+  "short_name": "영업비서",
+  "description": "엠파워 영업 관리 — 고객 · 영업기회 · 유지보수 · 계산서",
+  "lang": "ko",
+  "start_url": "/sales-assistant-web/",
+  "scope": "/sales-assistant-web/",
   "display": "standalone",
-  "background_color": "#f3f5f9",
-  "theme_color": "#1f5eff",
+  "orientation": "any",
+  "background_color": "#0F2747",
+  "theme_color": "#ffffff",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

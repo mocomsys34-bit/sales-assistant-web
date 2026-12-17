@@ -5,11 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="영업 비서">
+<meta name="apple-mobile-web-app-title" content="영업비서">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="application-name" content="영업비서">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
-<title>영업 비서</title>
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<title>영업비서</title>
 <script>
   // 이 페이지가 쓰는 구글 로그인(OAuth 웹 클라이언트). 다른 회사에 옮길 때는 이 두 줄만 바꾼다.
   window.SALES_CONFIG = {
@@ -233,6 +237,15 @@
   .tag.fwd { background: #eef3ff; color: #2f5bd8 } .tag.rev { background: #fff1e6; color: #c25a00 } .tag.site { background: #eaf8f1; color: #11845b } .tag.plan { background: #f3efff; color: #6941c6 }
   .infobox { border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 13px; line-height: 1.55 } .infobox > b { display: block; margin-bottom: 4px } .infobox.site { background: #eaf8f1 } .infobox.rev { background: #fff6ee }
   #talk.on { background: #e5484d; color: #fff; border-radius: 50%; animation: talkp 1.2s ease-in-out infinite } @keyframes talkp { 0%,100% { box-shadow: 0 0 0 0 rgba(229,72,77,.45) } 50% { box-shadow: 0 0 0 8px rgba(229,72,77,0) } }
+  button.danger { color: #d92d20; border-color: #f4c7c3 } button.primary.danger { background: #d92d20; color: #fff; border-color: #d92d20 }
+  #app > .gate { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; justify-self: center; margin: auto; width: 100% }
+  /* 설정(v20) */
+  .setp { display: grid; gap: 14px; max-width: 980px } .sbox { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px } .sbox h3 { margin: 0 0 6px; font-size: 16px }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 } .chip2 { display: inline-flex; align-items: center; gap: 2px; background: #eef2fb; border-radius: 16px; padding: 3px 4px 3px 10px; font-size: 14px }
+  .chip2 button { border: 0; background: none; padding: 2px 5px; cursor: pointer; color: var(--muted); min-height: 0 } .chip2 button:hover { color: var(--ink) }
+  .addline { display: flex; gap: 6px; max-width: 420px } .addline input { flex: 1 }
+  .chks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 } label.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 14px } label.fl { display: block; margin-top: 8px; font-size: 14px }
+  #setList { margin: 6px 0 }
   /* 현황 통계(v19) */
   #dMode { flex: 1 1 100% } @media (min-width: 760px) { .tools #dMode { flex: 0 1 720px } .stat .kpi { grid-template-columns: repeat(4, 1fr) } }
   .stat .fchead { display: flex; justify-content: flex-end; margin: 0 2px 6px } .stat .chk { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer }
@@ -246,6 +259,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
