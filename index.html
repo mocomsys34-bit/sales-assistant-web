@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#1f5eff">
+<meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="영업 비서">
 <link rel="manifest" href="manifest.webmanifest">
@@ -24,6 +24,7 @@
   }
 </script>
 <script src="https://accounts.google.com/gsi/client" async></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root { --blue: #1f5eff; --bg: #f3f5f9; --line: #e2e6ee; --muted: #6b7385; --ink: #1b2130 }
   * { box-sizing: border-box }
@@ -155,10 +156,81 @@
     background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236b7385' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center }
   .b-계약중, .b-발행완료, .b-수금완료, .b-완료 { background: #e2f6e8; color: #17703a } .b-만료임박, .b-처리중, .b-접수 { background: #fff1dc; color: #8a5300 } .b-기간만료 { background: #fdeceb; color: #a8322a } .b-무상 { background: #e8f0fe; color: #1a4fc4 } .b-미계약, .b-해지이전계약, .b-계약시작전 { background: #f1f2f5; color: #6b7385 } .b-발행전 { background: #fdeceb; color: #a8322a } .b-리드, .b-제안 { background: #e6eeff; color: #2346a8 } .b-보류 { background: #f6e3e3; color: #9b2c2c }
   .b-예정 { background: #e6eeff; color: #2346a8 } .b-완료 { background: #e2f6e8; color: #17703a } .b-취소 { background: #f6e3e3; color: #9b2c2c }
+
+  /* ===== 디자인 다듬기(v18) — CRM 같은 정돈된 화면: 글꼴 · 색 · 그림자 · PC 왼쪽 메뉴 ===== */
+  :root { --blue: #3056d3; --blue-2: #4b6ff0; --blue-soft: #eef2ff; --bg: #f5f6fa; --line: #e5e8ef; --line-2: #eef0f5; --muted: #6b7280; --ink: #111827; --ink-2: #374151;
+    --ok: #15803d; --ok-bg: #e9f7ef; --warn: #b45309; --warn-bg: #fff4e0; --bad: #b42318; --bad-bg: #fdeceb;
+    --r: 12px; --sh-1: 0 1px 2px rgba(16,24,40,.05); --sh-2: 0 1px 3px rgba(16,24,40,.06), 0 6px 16px rgba(16,24,40,.06); --sh-3: 0 12px 40px rgba(16,24,40,.18) }
+  html, body { font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; font-size: 14.5px }
+  button { border-radius: 9px; border-color: var(--line); transition: background .12s, border-color .12s, box-shadow .12s, color .12s; font-weight: 500 }
+  button:hover { border-color: #cfd5e1; background: #fafbfd }
+  button.primary { background: linear-gradient(180deg, var(--blue-2), var(--blue)); border-color: var(--blue); box-shadow: 0 1px 2px rgba(48,86,211,.3), inset 0 1px 0 rgba(255,255,255,.15) }
+  button.primary:hover { background: var(--blue); filter: brightness(1.05) }
+  input, textarea { border-radius: 9px; border-color: var(--line) }
+  header { box-shadow: var(--sh-1); border-bottom-color: var(--line); z-index: 6 }
+  .top { gap: 10px; padding: 10px 14px 4px } .top b { font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em }
+  .logo { width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; background: linear-gradient(135deg, #4b6ff0, #7c4dff); box-shadow: 0 2px 6px rgba(75,111,240,.35) }
+  .icon.av { width: 32px; height: 32px; padding: 0; border-radius: 50%; font-size: 13.5px; font-weight: 700; background: var(--blue-soft); color: var(--blue); margin-left: 4px }
+  .icon.av:hover { background: #e0e7ff }
+  nav { gap: 2px; padding: 4px 10px 0 } nav button { border: 0; border-radius: 0; background: none; color: var(--muted); padding: 9px 11px 11px; font-size: 14px; font-weight: 600; position: relative; display: inline-flex; align-items: center; gap: 6px }
+  nav button:hover { background: none; color: var(--ink) } nav button.on { background: none; color: var(--blue) }
+  nav button.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2.5px; border-radius: 2px 2px 0 0; background: var(--blue) }
+  .ni { width: 17px; height: 17px; flex: none; display: none }
+  #menu { border-radius: 12px; box-shadow: var(--sh-3); border-color: var(--line); top: 50px; padding: 6px } #menu a:hover, #menu button:hover { background: #f4f6fa; border-radius: 8px }
+  main { padding: 14px }
+  .rec { border-color: var(--line); border-radius: var(--r); box-shadow: var(--sh-1); padding: 14px 16px }
+  .rec.edit:hover { border-color: #c7d2fe; box-shadow: var(--sh-2); transform: translateY(-1px) } .rec { transition: box-shadow .15s, border-color .15s, transform .15s }
+  .rec .h { font-size: 15px; font-weight: 600 } .rec .h b { font-weight: 700 } .rec dl { gap: 3px 12px } .rec dt { color: #8a91a1 }
+  .badge { font-weight: 600; font-size: 11.5px; padding: 2px 9px; letter-spacing: 0 }
+  .tools #find, .tools select { border-radius: 10px; box-shadow: var(--sh-1) }
+  .seg { border-radius: 10px; background: #eef0f5; border: 0; padding: 3px; gap: 2px } .seg button { border-radius: 8px; color: var(--muted); padding: 7px 8px }
+  .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(16,24,40,.12) } .seg button:hover:not(.on) { background: rgba(255,255,255,.5) }
+  .seg.small { padding: 3px } .seg.small button { padding: 6px 14px }
+  #sum { font-size: 13.5px; color: var(--ink-2) }
+  .kpi { gap: 10px } .kpi div { border-radius: var(--r); padding: 12px 14px; box-shadow: var(--sh-1); border-color: var(--line); position: relative; overflow: hidden }
+  .kpi div::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: linear-gradient(180deg, #4b6ff0, #7c4dff); opacity: .8 }
+  .kpi span { font-size: 12px; font-weight: 600; color: #8a91a1; margin-bottom: 2px } .kpi b { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums }
+  .dash h4, section .sh h4 { font-size: 14.5px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em } .dash h4 { margin: 22px 2px 8px }
+  .tbl { border-radius: 10px; overflow: hidden; border-color: var(--line); font-size: 13px; font-variant-numeric: tabular-nums; box-shadow: var(--sh-1) }
+  .tbl th { background: #f8f9fc; color: #6b7280; font-weight: 600; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line) } .tbl td { padding: 7px 10px; border-bottom-color: var(--line-2) }
+  .tbl tr:last-child td { border-bottom: 0 } .tbl tr:hover td { background: #fafbff } .tbl tr.tot td { background: #f5f7ff; color: var(--ink) }
+  .tblwrap { border-color: var(--line); box-shadow: var(--sh-1) } .tblwrap .tbl { box-shadow: none; border-radius: 0 }
+  .bsum div { border-radius: var(--r); box-shadow: var(--sh-1); padding: 10px 12px } .bsum b { font-size: 16px }
+  .col { background: #eceff5; border-radius: 14px; padding: 10px } .kc { border-radius: 10px; box-shadow: 0 1px 2px rgba(16,24,40,.08), 0 0 0 1px rgba(16,24,40,.03); padding: 10px 12px } .kc:hover { box-shadow: var(--sh-2) }
+  .sheet { background: rgba(17,24,39,.45); backdrop-filter: blur(2px) } .sheet .card { border-radius: 16px; box-shadow: var(--sh-3) }
+  .sheet h3 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em } .form label { font-weight: 600; color: #6b7280; font-size: 12px }
+  .form input, .form textarea, .form select { border-radius: 9px }
+  .grid .cd { border-radius: 8px; border-color: var(--line-2) } .grid .cd.today { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue) }
+  .bubble { border-radius: 16px; padding: 10px 14px } .bubble.q { background: #eceff5 } .bubble.q.mine { background: linear-gradient(180deg, var(--blue-2), var(--blue)) } .bubble.a { box-shadow: var(--sh-1); border-color: var(--line) }
+  footer { box-shadow: 0 -1px 3px rgba(16,24,40,.04) }
+  .toast { border-radius: 12px; box-shadow: var(--sh-3); background: #111827 }
+  .gate .logo { font-size: 44px }
+  /* 유지보수 연도별 예상 금액 */
+  .fc .fchead { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin: 4px 2px 12px } .fc .fchead > div { flex: 1 1 320px } .fc h3 { margin: 0 0 2px; font-size: 17px; letter-spacing: -0.02em } .fc .fchead p { margin: 0; font-size: 13px }
+  .fc .rate { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-weight: 600; font-size: 13.5px; box-shadow: var(--sh-1) } .fc .rate input { width: 64px; padding: 5px 8px; text-align: right }
+  .fcyears { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 8px }
+  .fcy { text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: var(--sh-1); display: flex; flex-direction: column; gap: 4px }
+  .fcy.on { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(48,86,211,.12), var(--sh-2) } .fcy span { font-size: 12.5px; color: var(--muted); font-weight: 600 } .fcy b { font-size: 20px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums }
+  .fcy small { font-size: 12px; color: var(--ink-2); line-height: 1.7; font-variant-numeric: tabular-nums } .fcy u { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0 }
+  .fcbar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #eef0f5; margin: 6px 0 4px } .fcbar em { display: block; height: 100% }
+  .b1, .d1 { background: #3056d3 } .b2, .d2 { background: #f59e0b } .b3, .d3 { background: #10b981 }
+  .fc .tbl td.num, .fc .tbl th.num { text-align: right } .fc .tbl td:nth-child(2) { text-align: left } .fc .tbl td:nth-child(3), .fc .tbl th:nth-child(2), .fc .tbl th:nth-child(3) { text-align: left }
+  /* PC — 왼쪽 세로 메뉴(CRM 형태) */
+  @media (min-width: 1100px) {
+    #app { max-width: none; display: grid; grid-template-columns: 236px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: 100% }
+    header { grid-row: 1 / span 2; grid-column: 1; border-bottom: 0; border-right: 1px solid var(--line); box-shadow: none; display: flex; flex-direction: column; overflow-y: auto; background: #fbfbfd }
+    header .top { padding: 18px 16px 14px } header nav { flex-direction: column; overflow: visible; padding: 4px 10px 16px; gap: 2px }
+    nav button { border-radius: 9px; padding: 9px 12px; justify-content: flex-start; gap: 11px; font-size: 14px; width: 100% } .ni { display: block; opacity: .8 }
+    nav button:hover { background: #f0f2f7 } nav button.on { background: var(--blue-soft); color: var(--blue) } nav button.on .ni { opacity: 1 } nav button.on::after { display: none }
+    #menu { left: 14px; right: auto; top: 58px }
+    main { grid-column: 2; grid-row: 1; padding: 22px 32px; min-width: 0 } footer#composer { grid-column: 2; grid-row: 2 }
+    nav, .top { padding-left: 10px; padding-right: 10px }
+    header .top { padding-left: 16px; padding-right: 12px }
+  }
 </style>
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
