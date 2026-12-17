@@ -95,6 +95,7 @@
   function api(path, opt) {
     if (!auth || auth.exp < Date.now() + 30000) { auth = null; gate('로그인 시간이 지났어요 — 다시 로그인해 주세요.'); return Promise.reject(new Error('auth')) }
     opt = opt || {}
+    if (opt.method && opt.method !== 'GET') RC = {}  // 시트에 쓰면 읽어 둔 것은 버린다
     var h = { Authorization: 'Bearer ' + auth.access_token }
     if (opt.body) h['Content-Type'] = 'application/json'
     return fetch(API + sheetId() + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined })
@@ -123,7 +124,8 @@
     return Math.round((t - EPOCH) / 864e5)
   }
   function rng(tab, a1) { return encodeURIComponent("'" + tab + "'" + (a1 ? '!' + a1 : '')) }
-  function readTab(tab) {
+  function readTab(tab) { return readMany([tab]).then(function (d) { return d[tab] }) }
+  function readTab0(tab) {
     return api('/values/' + rng(tab, 'A1:AZ') + '?valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING').then(function (j) {
       var v = j.values || [], head = (v[0] || []).map(function (x) { return String(x).trim() }), out = []
       for (var i = 1; i < v.length; i++) {
@@ -136,7 +138,18 @@
       return { head: head, rows: out }
     })
   }
+  // 읽어 둔 탭(45초) — 고객 창 · 현황을 열 때마다 시트 9개 탭을 다시 읽지 않게. 쓰기를 하면 모두 버린다. 질문 · 설정은 늘 새로.
+  var RC = {}, RC_MS = 45000, RC_SKIP = { '질문': 1, '설정': 1 }
   function readMany(tabs) {
+    var now = Date.now(), have = {}, need = tabs.filter(function (t) { var c = RC[t]; if (c && !RC_SKIP[t] && now - c.t < RC_MS) { have[t] = c.d; return false } return true })
+    var copy = function (d) { return { head: d.head, rows: d.rows.slice() } }
+    if (!need.length) return Promise.resolve(tabs.reduce(function (o, t) { o[t] = copy(have[t]); return o }, {}))
+    return readFresh(need).then(function (got) {
+      var t0 = Date.now(); Object.keys(got).forEach(function (t) { RC[t] = { t: t0, d: got[t] } })
+      return tabs.reduce(function (o, t) { o[t] = copy(got[t] || have[t]); return o }, {})
+    })
+  }
+  function readFresh(tabs) {
     // 여러 탭을 한 번에(분당 읽기 한도를 아끼려고)
     var q = tabs.map(function (t) { return 'ranges=' + rng(t, 'A1:AZ') }).join('&')
     return api('/values:batchGet?' + q + '&valueRenderOption=UNFORMATTED_VALUE&dateTimeRenderOption=FORMATTED_STRING').then(function (j) {
@@ -536,7 +549,7 @@
       }
       if (tab === '유지보수') extra += '<div class="filters"><span class="seg small" id="mMode"><button data-m="list"' + (mMode === 'list' ? ' class="on"' : '') + '>목록</button><button data-m="fc"' + (mMode === 'fc' ? ' class="on"' : '') + '>연도별 예상 금액</button></span></div>'
       if (tab === '유지보수' || tab === '고객') extra += '<div class="filters"><select id="mst"><option value="">' + (tab === '고객' ? '유지보수 · 전체' : '전체') + '</option>' +
-        MORDER.filter(function (s) { return tab !== '고객' || s !== '해지(이전 계약)' }).map(function (s) { return '<option value="' + esc(s) + '">' + (tab === '고객' ? '유지보수 · ' : '') + esc(mlabel(s)) + (s === '만료 임박' ? ' (60일 안에 끝남)' : s === '기간 만료' ? ' (끝났는데 갱신 안 됨)' : '') + '</option>' }).join('') + '</select></div>'
+        MORDER.filter(function (s) { return tab !== '고객' || s !== '해지(이전 계약)' }).map(function (s) { return '<option value="' + esc(s) + '">' + (tab === '고객' ? '유지보수 · ' : '') + esc(mlabel(s)) + (s === '만료 임박' ? ' (60일 안에 끝남)' : s === '기간 만료' ? ' (끝났는데 갱신 안 됨)' : '') + '</option>' }).join('') + (tab === '유지보수' ? '<option value="_plan">갱신 예정 있음 (예정현황)</option><option value="_mm">합산/별도 확인 필요</option>' : '') + '</select></div>'
       extra = extra.replace(/<select\b[\s\S]*?<\/select>/g, function (s) { return '<span class="selw">' + s + '</span>' })
       var top = tab === '회의록' ? '<p class="hint">회의 녹음을 채팅의 📎 단추로 올리면 영업 비서가 받아써서 이 탭에 회의록을 남기고, 고객 · 이슈 · 영업기회도 등록합니다. 녹음 없이 적을 때는 「＋ 회의록 등록」.</p>' : ''
       main.innerHTML = top + '<div class="list"><div class="tools"><input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra +
@@ -586,7 +599,9 @@
         if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs }) }
         if (tab === '유지보수' || tab === '고객') {
           var ms = $('#mst').value, mstat = function (r) { return tab === '고객' ? r._m : (r._s || r['상태'] || '미계약') }
-          if (ms === '해지(이전 계약)') xs = xs.filter(function (r) { return MORDER.slice(0, 5).indexOf(mstat(r)) < 0 })
+          if (ms === '_plan') xs = xs.filter(function (r) { return String(r['갱신 예정'] || '').trim() })
+          else if (ms === '_mm') xs = xs.filter(function (r) { return /확인/.test(String(r['유지보수 방식'] || '')) })
+          else if (ms === '해지(이전 계약)') xs = xs.filter(function (r) { return MORDER.slice(0, 5).indexOf(mstat(r)) < 0 })
           else if (ms) xs = xs.filter(function (r) { return mstat(r) === ms })
         }
         var sum = xs.length + '건'
@@ -630,7 +645,10 @@
         }).join('') + (xs.length > 300 ? '<p class="muted">앞 300건만 보여요 — 찾기로 좁혀 주세요.</p>' : '') || '<p class="muted">없어요.</p>'
       }
       var redraw = function () { draw(); keepState(tab) }
-      Array.prototype.forEach.call(main.querySelectorAll('#find, .filters input, .filters select, .tools select'), function (el) { el.oninput = redraw; el.onchange = redraw })
+      Array.prototype.forEach.call(main.querySelectorAll('#find, .filters input, .filters select, .tools select'), function (el) {
+        // 글 칸은 입력할 때만 다시 그린다 — 칸을 벗어날 때(change) 또 그리면 누르던 카드가 새로 바뀌어 첫 클릭이 사라졌다
+        if (el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio') el.oninput = redraw; else el.onchange = redraw
+      })
       var preset = function (d) { return tab === '일정' ? { '캘린더': calKind === 'CS' ? 'CS' : '영업', '날짜': d || today() } : null }
       if ($('#addRow')) $('#addRow').onclick = function () { openForm(tab, t.head, null, preset()) }
       if ($('#bulk')) $('#bulk').onclick = function () { bulkImport(tab, t.head, t.rows) }
@@ -1173,7 +1191,7 @@
   // 지울 줄들 {tab: [row 객체…]} — 지우기 전에 그 줄이 아직 같은 내용인지 다시 읽어 확인(그새 시트가 바뀌었으면 멈춤), 아래 줄부터 지운다, 변경기록에 내용을 남긴다
   function deleteRows(sets) {
     var tabs = Object.keys(sets).filter(function (t) { return sets[t].length })
-    return Promise.all([sheetIds(), readMany(tabs)]).then(function (x) {
+    return Promise.all([sheetIds(), readFresh(tabs)]).then(function (x) {
       var ids = x[0], cur = x[1], reqs = [], logs = []
       tabs.forEach(function (t) {
         var now = {}; cur[t].rows.forEach(function (r) { now[r._row] = r })
@@ -1219,7 +1237,7 @@
   }
   // 한 칸 값(고객명 · 담당 영업 등)을 여러 탭에서 한꺼번에 바꾼다 → 바꾼 칸 수
   function renameEverywhere(col, from, to, tabs, cols) {
-    return readMany(tabs).then(function (D) {
+    return readFresh(tabs).then(function (D) {
       var data = [], logs = []
       tabs.forEach(function (t) {
         ;(cols || [col]).forEach(function (c) {
@@ -1490,6 +1508,8 @@
   }
   function eok(v) { if (v == null) return '–'; var a = Math.abs(v); return (v < 0 ? '-' : '') + (a >= 1e8 ? (a / 1e8).toFixed(a >= 1e10 ? 0 : 1) + '억' : a >= 1e4 ? Math.round(a / 1e4).toLocaleString() + '만' : Math.round(a).toLocaleString()) }
   function pct(a, b) { return b ? (Math.round(a * 1000 / b) / 10) + '%' : '–' }
+  // 표 안 증감 — 값 바로 옆 괄호(전년 대비). 전년이 0 · 없음이면 비움
+  function gp(cur, prev) { if (cur == null || prev == null || !prev) return ''; var g = Math.round((cur - prev) * 1000 / Math.abs(prev)) / 10; return ' <small class="' + (g >= 0 ? 'up' : 'dn') + '">(' + (g >= 0 ? '▲' : '▼') + Math.abs(g) + '%)</small>' }
   function growth(cur, prev) { if (!prev) return ''; var g = Math.round((cur - prev) * 1000 / Math.abs(prev)) / 10; return '<small class="' + (g >= 0 ? 'up' : 'dn') + '">' + (g >= 0 ? '▲' : '▼') + Math.abs(g) + '%</small>' }
   // 막대 그림(SVG) — series: [{name, color, vals:[…]}], stack: 쌓기, line: 꺾은선 하나 {name,color,vals}
   function svgBars(labels, series, stack, line, unit) {
@@ -1537,9 +1557,9 @@
         '<div><span>계획 대비</span><b>' + (tot.p ? pct(tot.s, tot.p) : '–') + '<small>' + (tot.p ? ' 계획 ' + eok(tot.p) : '') + '</small></b></div></div>'
       h += '<h4>연도별 매출 · 순매출 · 영업이익</h4>' + svgBars(Y, [{ name: '매출', color: '#9db7fb', vals: pl.map(function (o) { return o['전체'].part ? null : o['전체'].s }) }, { name: '순매출', color: '#3b6cf6', vals: pl.map(function (o) { return o['전체'].part ? null : o['전체'].n }) }], false,
         { name: '영업이익', color: DCOL['영업이익'], vals: pl.map(function (o) { return o['전체'].o }) })
-      h += '<h4>연도별 손익표</h4><div class="tw"><table class="tbl num"><tr><th>연도</th><th>매출</th><th>증감</th><th>매입</th><th>순매출</th><th>비용</th><th>영업이익</th><th>이익률</th><th>계획 매출</th><th>달성률</th></tr>' +
+      h += '<h4>연도별 손익표</h4><div class="tw"><table class="tbl num"><tr><th>연도</th><th>매출 <small>(전년 대비)</small></th><th>매입</th><th>순매출</th><th>비용</th><th>영업이익 <small>(전년 대비)</small></th><th>이익률</th><th>계획 매출</th><th>달성률</th></tr>' +
         pl.slice().reverse().map(function (o, i, a) { var t = o['전체'], p = a[i + 1] && a[i + 1]['전체']
-          return '<tr><td>' + o.y + (o.est ? '<small>추정</small>' : '') + '</td><td>' + money(t.s) + '</td><td>' + (p && !t.part && !p.part ? growth(t.s, p.s) : '') + '</td><td>' + money(t.b) + '</td><td>' + money(t.n) + '</td><td>' + (t.c == null ? '–' : money(t.c)) + '</td><td class="' + (t.o < 0 ? 'neg' : '') + '">' + (t.o == null ? '–' : money(t.o)) + '</td><td>' + (t.o == null ? '–' : pct(t.o, t.s)) + '</td><td>' + (t.p ? money(t.p) : '–') + '</td><td>' + (t.p ? pct(t.s, t.p) : '–') + '</td></tr>' }).join('') + '</table></div>'
+          return '<tr><td>' + o.y + (o.est ? '<small>추정</small>' : '') + '</td><td class="nw">' + money(t.s) + (p && !t.part && !p.part ? gp(t.s, p.s) : '') + '</td><td>' + money(t.b) + '</td><td>' + money(t.n) + '</td><td>' + (t.c == null ? '–' : money(t.c)) + '</td><td class="nw' + (t.o < 0 ? ' neg' : '') + '">' + (t.o == null ? '–' : money(t.o) + (p && p.o != null ? gp(t.o, p.o) : '')) + '</td><td>' + (t.o == null ? '–' : pct(t.o, t.s)) + '</td><td>' + (t.p ? money(t.p) : '–') + '</td><td>' + (t.p ? pct(t.s, t.p) : '–') + '</td></tr>' }).join('') + '</table></div>'
       h += '<p class="hint">보안사업부(Mpower) 손익 — 회사 「YYYY년 실적」 엑셀의 월별손익(그 해에 인식한 금액). 비용 = 제조원가 + 판관비. 2010년은 사업부 구분이 없어 제품(Mpower)만, 2011년은 판관비 · 영업이익 칸이 없어 비어 있어요. 17년 영업이익 합계 ' + eok(cum) + '.</p>'
     } else if (dMode === 'cat') {
       h += '<div class="kpi">' + DCAT.map(function (k) { var c = last[k], p = prev && prev[k]
@@ -1670,6 +1690,76 @@
     '활동 유형': [['영업활동', '유형']], '일정 유형': [['일정', '유형']], '일정 상태': [['일정', '상태']], 'CS 유형': [['지원이력', '유형']], 'CS 상태': [['지원이력', '상태']],
     '신규여부': [['영업기회', '신규여부']], '판매형태': [['영업기회', '판매형태']], '수금 상태': [['수금', '상태']] }
   var LOCKED = ['유지보수 상태', '캘린더']  // (화면 계산이 이 값들에 기대고 있어 여기서는 못 바꿈)
+  // ---------- 사용자(계정) — 앱은 「이 시트를 공유받은 Google 계정」만 열린다. 그래서 계정 등록 = 시트(와 회의록 · 음성 폴더) 공유 ----------
+  function drive(path, opt) {
+    opt = opt || {}
+    if (!auth) return Promise.reject(new Error('auth'))
+    var h = { Authorization: 'Bearer ' + auth.access_token }; if (opt.body) h['Content-Type'] = 'application/json'
+    return fetch('https://www.googleapis.com/drive/v3/' + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined }).then(function (r) {
+      if (r.status === 204) return {}
+      return r.json().catch(function () { return {} }).then(function (j) { if (!r.ok) { var e = new Error((j.error && j.error.message) || '드라이브가 답하지 않았어요(' + r.status + ')'); e.status = r.status; throw e } return j })
+    })
+  }
+  var ROLE = { owner: '소유자', organizer: '관리자', fileOrganizer: '관리자', writer: '편집 — 앱에서 고치기 가능', commenter: '댓글만', reader: '보기만' }
+  var APP_URL = 'https://mocomsys34-bit.github.io/sales-assistant-web/'
+  function shareUrl() { return 'https://docs.google.com/spreadsheets/d/' + sheetId() + '/edit' }
+  function usersBox() {
+    var box = $('#setUsers'); if (!box) return
+    var body = $('#usersBody', box)
+    drive('files/' + sheetId() + '/permissions?supportsAllDrives=true&fields=permissions(id,type,emailAddress,role,displayName)').then(function (j) {
+      var P = (j.permissions || []).slice().sort(function (a, b) { return (a.role === 'owner' ? 0 : 1) - (b.role === 'owner' ? 0 : 1) || String(a.displayName || a.emailAddress).localeCompare(String(b.displayName || b.emailAddress)) })
+      body.innerHTML = '<div class="tw"><table class="tbl"><tr><th>이름</th><th>계정</th><th>권한</th><th></th></tr>' + P.map(function (p) {
+        var me = auth.me && p.emailAddress === auth.me.email
+        var who = p.type === 'anyone' ? '링크가 있는 모든 사람' : p.type === 'domain' ? '도메인 전체' : (p.displayName || '')
+        return '<tr><td>' + esc(who) + (me ? ' <small class="muted">(나)</small>' : '') + '</td><td>' + esc(p.emailAddress || '') + '</td><td>' + esc(ROLE[p.role] || p.role) + '</td><td>' +
+          (p.role !== 'owner' && !me && p.type === 'user' ? '<button class="mini danger" data-unshare="' + esc(p.id) + '" data-em="' + esc(p.emailAddress) + '">빼기</button>' : '') + '</td></tr>'
+      }).join('') + '</table></div>'
+    }, function (e) {
+      if (e.message === 'auth') return
+      body.innerHTML = '<p class="muted small">지금 로그인 권한으로는 등록된 계정 목록을 읽지 못했어요(' + esc(e.message) + '). 아래 「시트 공유 화면 열기」에서 볼 수 있어요.</p>'
+    })
+  }
+  function addUser(email, role, mail) {
+    var ok0 = function () { append('변경기록', [nowKst(), auth.me.name + '(화면)', '설정', '', '계정 등록: ' + email + ' (' + (ROLE[role] || role) + ')']).catch(function () {}) }
+    var q = 'supportsAllDrives=true&sendNotificationEmail=' + (mail ? 'true' : 'false')
+    return drive('files/' + sheetId() + '/permissions?' + q, { method: 'POST', body: { type: 'user', role: role, emailAddress: email } }).then(function () {
+      // 회의록 폴더(편집) · 음성 폴더(보기)도 — 「설정」 탭에 적힌 것만, 안 되면 넘어간다(시트만 되면 앱은 열린다)
+      return readTab('설정').then(function (t) {
+        var f = function (k) { var r = t.rows.filter(function (x) { return x['항목'] === k })[0]; return r && r['값'] ? String(r['값']) : '' }
+        return Promise.all([[f('회의록 폴더'), role], [f('음성 폴더'), 'reader']].filter(function (x) { return x[0] }).map(function (x) {
+          return drive('files/' + x[0] + '/permissions?supportsAllDrives=true&sendNotificationEmail=false', { method: 'POST', body: { type: 'user', role: x[1], emailAddress: email } }).catch(function () {})
+        }))
+      }, function () {}).then(function () { ok0(); return true })
+    })
+  }
+  function usersWire() {
+    var box = $('#setUsers'); if (!box) return
+    $('#uOpen', box).onclick = function () { window.open(shareUrl(), '_blank', 'noopener') }
+    $('#uCopy', box).onclick = function () { var done = function () { toast('앱 주소를 복사했어요 — 새 사용자에게 보내 주세요') }; if (navigator.clipboard) navigator.clipboard.writeText(APP_URL).then(done, function () { prompt('앱 주소', APP_URL) }); else prompt('앱 주소', APP_URL) }
+    $('#uAdd', box).onclick = function () {
+      var em = $('#uEmail', box).value.trim().toLowerCase(), role = $('#uRole', box).value, mail = $('#uMail', box).checked
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast('이메일 주소를 확인해 주세요'); return }
+      if (!confirm(em + ' 계정을 등록할까요?\n권한: ' + ROLE[role] + '\n이 계정에 영업 관리 시트가 공유되고, 그 계정으로 영업비서 앱에 로그인할 수 있게 됩니다.' + (mail ? '\n(구글이 안내 메일을 보냅니다)' : ''))) return
+      $('#uAdd', box).disabled = true
+      addUser(em, role, mail).then(function () {
+        $('#uEmail', box).value = ''; toast(em + ' 계정을 등록했어요 — 앱 주소를 보내 주세요'); usersBox()
+      }, function (e) {
+        if (e.message === 'auth') return
+        // 이 로그인 권한(시트 · 앱이 만든 파일)으로 공유가 막히면 구글 시트 공유 화면을 띄운다
+        toast('앱에서 바로 등록하지 못했어요 — 열린 시트에서 오른쪽 위 「공유」에 이메일을 넣어 주세요')
+        window.open(shareUrl(), '_blank', 'noopener')
+      }).then(function () { $('#uAdd', box).disabled = false })
+    }
+    box.addEventListener('click', function (e) {
+      var u = e.target.closest('[data-unshare]'); if (!u) return
+      var em = u.getAttribute('data-em')
+      if (!confirm(em + ' 계정을 뺄까요?\n이 계정은 더 이상 영업비서 앱과 시트를 열 수 없게 됩니다.')) return
+      drive('files/' + sheetId() + '/permissions/' + u.getAttribute('data-unshare') + '?supportsAllDrives=true', { method: 'DELETE' }).then(function () {
+        append('변경기록', [nowKst(), auth.me.name + '(화면)', '설정', '', '계정 뺌: ' + em]).catch(function () {}); toast(em + ' 계정을 뺐어요'); usersBox()
+      }, function (e2) { if (e2.message !== 'auth') { toast('앱에서 빼지 못했어요 — 열린 시트의 「공유」에서 빼 주세요'); window.open(shareUrl(), '_blank', 'noopener') } })
+    })
+    usersBox()
+  }
   function showSettings() {
     readMany(['목록', '단계']).then(function (d) {
       if (view !== 'set') return
@@ -1681,6 +1771,12 @@
       var st = d['단계'].rows.slice().sort(function (a, b) { return Number(a['순서']) - Number(b['순서']) })
       var views = VIEWS.filter(function (v) { return v[0] !== 'set' })
       var h = '<div class="setp">' +
+        '<section class="sbox" id="setUsers"><h3>사용자(계정) 등록</h3><p class="hint">영업비서는 영업 관리 시트를 공유받은 Google 계정만 들어올 수 있어요. 여기서 이메일을 등록하면 그 계정에 시트(와 회의록 · 음성 폴더)가 공유되고, 그 계정으로 앱에 로그인할 수 있어요. 「편집」은 앱에서 고치기 · 지우기까지, 「보기만」은 읽기만 돼요.</p>' +
+          '<div class="addline" style="max-width:640px;flex-wrap:wrap"><input id="uEmail" type="email" placeholder="name@gmail.com" autocomplete="off" style="min-width:220px"><select id="uRole"><option value="writer">편집 — 앱에서 고치기 가능</option><option value="reader">보기만</option></select><button class="primary" id="uAdd">계정 등록</button></div>' +
+          '<label class="chk"><input type="checkbox" id="uMail"> 구글 안내 메일 보내기</label>' +
+          '<div class="row" style="justify-content:flex-start;gap:6px"><button id="uOpen">시트 공유 화면 열기</button><button id="uCopy">앱 주소 복사</button></div>' +
+          '<div id="usersBody"><p class="muted small">등록된 계정 불러오는 중…</p></div>' +
+          '<p class="hint">새 계정이 로그인할 때 「액세스 차단됨 · 앱이 테스트 중」이 뜨면, 구글 클라우드의 테스트 사용자 목록에도 그 이메일을 넣어야 해요(프로젝트 관리자만): <a href="https://console.cloud.google.com/auth/audience?project=309873215811" target="_blank" rel="noopener">테스트 사용자 등록 화면 열기</a></p></section>' +
         '<section class="sbox"><h3>영업 인력</h3><p class="hint">담당 영업 고르기 목록이에요. 사람이 오거나 떠나면 여기서 더하고 빼세요. 빼도 예전 기록의 담당 이름은 그대로 남아요. ✎로 이름을 바꾸면 다른 탭에 적힌 담당 이름도 함께 바꿀지 물어봐요. (시트 「목록」 탭 「담당 영업」 칸 — 모두 함께 씀)</p>' + editor('담당 영업') + '</section>' +
         '<section class="sbox"><h3>고르기 목록</h3><p class="hint">입력 창의 고르기 상자에 나오는 값이에요(시트 「목록」 탭). 유지보수 상태 · 캘린더는 화면 계산에 쓰여 여기서는 못 바꿔요.</p>' +
         '<select id="setList">' + LH.filter(function (x) { return x !== '담당 영업' && LOCKED.indexOf(x) < 0 }).map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>' }).join('') + '</select>' + editor(cur) + '</section>' +
@@ -1730,6 +1826,7 @@
           }).then(function (k) { toast('바꿨어요' + (k ? ' — 다른 탭 ' + k + '곳도' : '')); showSettings() }, fail)
         }
       }
+      usersWire()
       $('#setList').onchange = function () { PREF.setList = this.value; savePref(); showSettings() }
       $('#saveProb').onclick = function () {
         var pc = colA(d['단계'].head.indexOf('확률(%)'))
@@ -1860,6 +1957,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, fcView: fcView, partnerStat: partnerStat, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
