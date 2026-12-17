@@ -36,6 +36,9 @@
   function load(k) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v && v.exp > Date.now() + 60000 ? v : null } catch (e) { return null } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
   function nowKst() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') }
+  // 개발 PC(localhost · 127.0.0.1)에서 실제 영업 시트를 열었는지 — 그때는 쓰기를 막는다(읽기만). 실제 주소(GitHub Pages)는 그대로.
+  var REAL_SHEET = '1KDKhTUTWUWiDM8To99c5X16aF9NwfHLkuvvP8X5VSEs'
+  function devReal(host, id) { host = host == null ? location.hostname : host; id = id == null ? sheetId() : id; return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) && id === REAL_SHEET }
   function sheetId() { return localStorage.getItem(K.sheet) || CFG.sheetId || '' }
   function idFrom(s) { var m = /\/d\/([A-Za-z0-9_-]{20,})/.exec(s || ''); return m ? m[1] : (/^[A-Za-z0-9_-]{20,}$/.test(String(s || '').trim()) ? String(s).trim() : '') }
 
@@ -95,6 +98,7 @@
   function api(path, opt) {
     if (!auth || auth.exp < Date.now() + 30000) { auth = null; gate('로그인 시간이 지났어요 — 다시 로그인해 주세요.'); return Promise.reject(new Error('auth')) }
     opt = opt || {}
+    if (opt.method && opt.method !== 'GET' && devReal()) { toast('개발용 주소(localhost)에서는 실제 영업 시트에 쓰지 않아요 — 시험 사본으로 여세요(주소 뒤 ?sheet=사본 주소)'); return Promise.reject(new Error('real')) }
     if (opt.method && opt.method !== 'GET') RC = {}  // 시트에 쓰면 읽어 둔 것은 버린다
     var h = { Authorization: 'Bearer ' + auth.access_token }
     if (opt.body) h['Content-Type'] = 'application/json'
@@ -1810,6 +1814,7 @@
   function drive(path, opt) {
     opt = opt || {}
     if (!auth) return Promise.reject(new Error('auth'))
+    if (opt.method && opt.method !== 'GET' && devReal()) return Promise.reject(new Error('개발용 주소(localhost)에서는 실제 시트의 계정을 바꾸지 않아요'))
     var h = { Authorization: 'Bearer ' + auth.access_token }; if (opt.body) h['Content-Type'] = 'application/json'
     return fetch('https://www.googleapis.com/drive/v3/' + path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined }).then(function (r) {
       if (r.status === 204) return {}
@@ -2074,6 +2079,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
