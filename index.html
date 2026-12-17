@@ -240,12 +240,23 @@
   button.danger { color: #d92d20; border-color: #f4c7c3 } button.primary.danger { background: #d92d20; color: #fff; border-color: #d92d20 }
   .gate .glogo { display: block; margin: 0 auto 6px; border-radius: 18px; box-shadow: 0 4px 14px rgba(15,39,71,.25) } .gate .logo { margin: 0 auto }
   #app > .gate { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; justify-self: center; margin: auto; width: 100% }
+  /* 메일 주소록(v22) */
+  .mgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 6px 0 } .mbox { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px }
+  .mbox .sh { display: flex; align-items: center; justify-content: space-between; gap: 8px } .mbox h4 { margin: 0 } .mbox textarea { font-size: 13px; resize: vertical; margin-top: 6px; background: #fafbfd }
   /* 설정(v20) */
+  input[type=checkbox], input[type=radio] { width: auto; padding: 0; margin: 0; flex: none; accent-color: var(--blue) }
+  label.chk, .chks label { white-space: nowrap; word-break: keep-all }
+  .chks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px }
+  #dMode { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch } #dMode::-webkit-scrollbar { display: none }
+  #dMode button { flex: 0 0 auto; white-space: nowrap; word-break: keep-all; padding: 8px 14px }
+  @media (min-width: 1100px) { #dMode { flex: 0 1 auto } }
+  .tools #dSet { order: 9; flex: 0 0 auto; height: auto; padding: 6px 12px; font-size: 13px; margin-left: auto; width: auto }
+  .stat .fchead .chk { white-space: nowrap }
   .setp { display: grid; gap: 14px; max-width: 980px } .sbox { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px } .sbox h3 { margin: 0 0 6px; font-size: 16px }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 } .chip2 { display: inline-flex; align-items: center; gap: 2px; background: #eef2fb; border-radius: 16px; padding: 3px 4px 3px 10px; font-size: 14px }
   .chip2 button { border: 0; background: none; padding: 2px 5px; cursor: pointer; color: var(--muted); min-height: 0 } .chip2 button:hover { color: var(--ink) }
   .addline { display: flex; gap: 6px; max-width: 420px } .addline input { flex: 1 }
-  .chks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 } label.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 14px } label.fl { display: block; margin-top: 8px; font-size: 14px }
+  .chks { margin: 8px 0 } label.chk { display: inline-flex; align-items: center; gap: 5px; font-size: 14px } label.fl { display: block; margin-top: 8px; font-size: 14px }
   #setList { margin: 6px 0 }
   /* 현황 통계(v19) */
   #dMode { flex: 1 1 100% } @media (min-width: 760px) { .tools #dMode { flex: 0 1 720px } .stat .kpi { grid-template-columns: repeat(4, 1fr) } }
@@ -260,6 +271,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

@@ -22,7 +22,7 @@
   // 이 기기 화면 설정(설정 탭) — 보이는 메뉴 · 시작 화면 · 현황에 보일 것
   var PREF = (function () { try { return JSON.parse(localStorage.getItem('sa.prefs') || '{}') } catch (e) { return {} } })()
   function savePref() { localStorage.setItem('sa.prefs', JSON.stringify(PREF)) }
-  var DTABS = [['sum', '요약'], ['pl', '연도별 손익'], ['cat', '제품 · 서비스 · 유지보수'], ['cust', '고객 · 유지보수 추이'], ['partner', '협력사'], ['check', '확인 필요']]
+  var DTABS = [['sum', '요약'], ['pl', '연도별 손익'], ['cat', '제품 · 서비스 · 유지보수'], ['cust', '고객 · 유지보수 추이'], ['partner', '협력사'], ['mail', '메일 주소록'], ['check', '확인 필요']]
   var DPARTS = [['kpi', '숫자 카드'], ['chart', '그래프'], ['table', '표']]
   function dOn(k) { return !(PREF.dHide || {})[k] }
   function pOn(k) { return !(PREF.pHide || {})[k] }
@@ -1599,6 +1599,7 @@
     $('#dMode').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; dMode = b.getAttribute('data-m'); localStorage.setItem('sa.dMode', dMode); showDash() }
     if (dMode === 'partner') { showPartners(); return }
     if (dMode === 'check') { showChecks(); return }
+    if (dMode === 'mail') { showMails(); return }
     if (dMode !== 'sum') {
       readMany(['손익', '실적']).then(function (d) {
         if (view !== 'dash') return
@@ -1648,6 +1649,63 @@
         '<p class="hint">계약사 = 우리와 계약서를 쓴 곳이에요. 고객과 이름이 같으면 직접 계약이라 빼고, 중간 업체(구축 납품 · 유지보수)만 셉니다. 고치는 곳: 계약 탭 · 유지보수 탭의 「계약사」 칸.</p></div>'
       $('#dbody').innerHTML = h
       $('#dbody').onclick = function (e) { var t = e.target.closest('[data-cust]'); if (t) showCustomer(t.getAttribute('data-cust')) }
+    }, function (e) { if (e.message !== 'auth' && e.message !== 'access') $('#dbody').innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
+  }
+  // 메일 주소록 — 시트(고객 탭 메모 · 연락처 · 고객 담당자, 유지보수 탭 계산서 메일 · 발행 방법 · 메모)에 적힌 메일을 모아 고객사 · 협력사로 나눈다
+  //  협력사: 계약사가 고객과 다른(중간 업체) 줄의 계산서 메일 · 발행 방법에 나온 주소, 또는 그 주소와 같은 도메인
+  //  고객사: 나머지. 국세청(hometax) 주소는 뺀다. 한 주소는 한 곳에만(협력사 우선)
+  var FREEMAIL = /^(naver\.com|hanmail\.net|daum\.net|gmail\.com|hotmail\.com|nate\.com|outlook\.com|yahoo\.co\.kr|yahoo\.com|kakao\.com|korea\.com|empas\.com|paran\.com|chol\.com|dreamwiz\.com|lycos\.co\.kr|hanmir\.com|freechal\.com)$/
+  var MAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g
+  function mailsIn(v) { return (String(v || '').match(MAIL_RE) || []).map(function (m) { return m.toLowerCase().replace(/(https?|www)$/, '').replace(/[.-]+$/, '') }).filter(function (m) { return /\.[a-z]{2,}$/.test(m) }) }
+  function mailBook(C, M) {
+    var hits = [], pdom = {}, pmail = {}
+    var mid = function (who, cust) { var a = cn(who), b = cn(cust); return !!(a && b && a !== b && a.indexOf(b) < 0 && b.indexOf(a) < 0) }
+    ;(M || []).forEach(function (r) {
+      ;['계산서 메일', '발행 방법', '메모', '검수 · 발행 사이트'].forEach(function (k) {
+        mailsIn(r[k]).forEach(function (m) {
+          var bill = k !== '메모', p = mid(r['계약사'], r['고객명']) ? String(r['계약사']).trim() : ''
+          hits.push({ m: m, cust: r['고객명'], partner: p, bill: bill, src: '유지보수 ' + r._row + '행 ' + k })
+          if (bill && p) { var d = m.split('@')[1]; pmail[m] = p; if (!FREEMAIL.test(d)) (pdom[d] = pdom[d] || {})[p] = ((pdom[d] || {})[p] || 0) + 1 }
+        })
+      })
+    })
+    ;(C || []).forEach(function (r) { ['연락처', '고객 담당자', '메모'].forEach(function (k) { mailsIn(r[k]).forEach(function (m) { hits.push({ m: m, cust: r['고객명'], partner: '', bill: false, src: '고객 ' + r._row + '행 ' + k }) }) }) })
+    var by = {}
+    hits.forEach(function (h) {
+      var d = h.m.split('@')[1]; if (/hometax\.go\.kr$/.test(d)) return
+      var p = pmail[h.m] || (pdom[d] && Object.keys(pdom[d]).sort(function (a, b) { return pdom[d][b] - pdom[d][a] })[0]) || ''
+      var o = by[h.m] = by[h.m] || { m: h.m, kind: '', org: '', cust: {}, src: [], tax: /tax|bill|vat|invoice|account|계산서/.test(h.m.split('@')[0]) }
+      if (p) { o.kind = '협력사'; o.org = p } else if (o.kind !== '협력사') { o.kind = '고객사'; o.org = o.org || h.cust }
+      o.cust[h.cust] = 1; if (o.src.indexOf(h.src) < 0) o.src.push(h.src)
+    })
+    return Object.keys(by).map(function (k) { return by[k] }).sort(function (a, b) { return a.kind.localeCompare(b.kind) || String(a.org).localeCompare(String(b.org)) || a.m.localeCompare(b.m) })
+  }
+  var mSep = localStorage.getItem('sa.mSep') || '; ', mNoTax = localStorage.getItem('sa.mNoTax') === '1'
+  function showMails() {
+    readMany(['고객', '유지보수']).then(function (d) {
+      if (view !== 'dash') return
+      var all = mailBook(d['고객'].rows, d['유지보수'].rows)
+      var draw = function () {
+        var L = all.filter(function (x) { return !mNoTax || !x.tax })
+        var grp = function (k) { return L.filter(function (x) { return x.kind === k }) }
+        var box = function (k) { var g = grp(k); return '<div class="mbox"><div class="sh"><h4>' + k + ' <small class="muted">' + g.length + '개 · ' + Object.keys(g.reduce(function (a, x) { a[x.org] = 1; return a }, {})).length + '곳</small></h4><button class="mini" data-copy="' + k + '">전체 복사</button></div>' +
+          '<textarea readonly rows="5" data-ta="' + k + '">' + esc(g.map(function (x) { return x.m }).join(mSep)) + '</textarea></div>' }
+        $('#dbody').innerHTML = '<div class="dash stat mails"><div class="filters"><label>구분 기호 <select id="mSep"><option value="; "' + (mSep === '; ' ? ' selected' : '') + '>; (아웃룩)</option><option value=", "' + (mSep === ', ' ? ' selected' : '') + '>, (지메일 · 네이버)</option><option value="\n"' + (mSep === '\n' ? ' selected' : '') + '>줄바꿈(엑셀에 붙여 넣기)</option></select></label>' +
+          '<label class="chk"><input type="checkbox" id="mNoTax"' + (mNoTax ? ' checked' : '') + '> 계산서 전용 주소(tax · bill · vat …) 빼기</label></div>' +
+          '<div class="mgrid">' + box('고객사') + box('협력사') + '</div>' +
+          '<p class="hint">칸을 누르면 전체가 선택돼요 — 그대로 복사(Ctrl+C)해서 메일 받는 사람(숨은 참조 권장)에 붙여 넣으세요. 주소는 시트에 적힌 것에서 모았어요: 고객 탭(연락처 · 고객 담당자 · 메모), 유지보수 탭(계산서 메일 · 발행 방법 · 메모). 협력사 = 계약사가 고객과 다른 줄의 계산서 주소와 같은 회사 도메인. 아래 표의 「나온 곳」이 확인 경로예요. 오래된 주소가 섞여 있을 수 있어요.</p>' +
+          '<h4>주소 하나씩 <small class="muted">(누르면 고객 보기)</small></h4><div class="tw"><table class="tbl click"><tr><th>구분</th><th>회사</th><th>메일</th><th>관련 고객</th><th>나온 곳</th></tr>' +
+          L.map(function (x) { var cs = Object.keys(x.cust); return '<tr data-cust="' + esc(cs[0]) + '"><td class="nw">' + x.kind + (x.tax ? ' <small class="muted">계산서</small>' : '') + '</td><td>' + esc(x.org) + '</td><td class="nw">' + esc(x.m) + '</td><td class="wrap">' + esc(cs.slice(0, 4).join(', ') + (cs.length > 4 ? ' 외 ' + (cs.length - 4) : '')) + '</td><td class="wrap small muted">' + esc(x.src.slice(0, 2).join(' · ') + (x.src.length > 2 ? ' 외 ' + (x.src.length - 2) : '')) + '</td></tr>' }).join('') + '</table></div></div>'
+        $('#mSep').onchange = function () { mSep = this.value; localStorage.setItem('sa.mSep', mSep); draw() }
+        $('#mNoTax').onchange = function () { mNoTax = this.checked; localStorage.setItem('sa.mNoTax', mNoTax ? '1' : '0'); draw() }
+      }
+      draw()
+      $('#dbody').onclick = function (e) {
+        var ta = e.target.closest('textarea[data-ta]'); if (ta) { ta.select(); return }
+        var cp = e.target.closest('[data-copy]')
+        if (cp) { var t = $('textarea[data-ta="' + cp.getAttribute('data-copy') + '"]'); t.select(); var fin = function () { toast(cp.getAttribute('data-copy') + ' 메일 주소를 복사했어요') }; if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(fin, function () { document.execCommand('copy'); fin() }); else { document.execCommand('copy'); fin() } return }
+        var tr = e.target.closest('tr[data-cust]'); if (tr && tr.getAttribute('data-cust')) showCustomer(tr.getAttribute('data-cust'))
+      }
     }, function (e) { if (e.message !== 'auth' && e.message !== 'access') $('#dbody').innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
   }
   // 확인 필요 — 메모 · 비고 · 계약 구분 · 유지보수 방식에 「중복」 · 「확인」 · 「애매」가 적힌 줄을 탭마다 모아 보여 준다(누르면 그 줄 고치기 · 지우기)
@@ -1957,6 +2015,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
