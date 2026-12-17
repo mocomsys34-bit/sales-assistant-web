@@ -162,7 +162,7 @@
   // ---------- 화면 뼈대 ----------
   function gate(msg) {
     stopTimer()
-    app.innerHTML = '<div class="gate"><div class="logo">💬</div><h1>' + esc(CFG.title) + '</h1>' +
+    app.innerHTML = '<div class="gate"><img class="glogo" src="icon-192.png" alt="" width="72" height="72"><h1>' + esc(CFG.title) + '</h1>' +
       '<p>구글 계정으로 로그인하면 영업 관리 시트를 그대로 씁니다.<br>시트를 공유받은 사람만 들어올 수 있어요.</p>' +
       '<button class="primary" id="login">Google 계정으로 로그인</button>' + (msg ? '<p class="err">' + esc(msg) + '</p>' : '') + '</div>'
     $('#login').onclick = signIn
