@@ -1323,6 +1323,12 @@
   var PICK_BY = { '계약': { '구분': ['제품', '서비스'] }, '유지보수': { '상태': '유지보수 상태', '유지보수 방식': ['합산(기존 계약 증액)', '별도 계약', '확인 필요'] }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태', '캘린더': ['영업', 'CS'] }, '이슈': { '상태': ['열림', '닫힘'] }, '영업기회': { '단계': '단계', '신규여부': '신규여부', '판매형태': '판매형태' }, '지원이력': { '유형': 'CS 유형', '상태': 'CS 상태' } }
   var DATES = /^(최초 컨택일|완료일|날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
   var WIDE = /^(비고|요약|후속 조치|진행 상황|내용|메모|요청 내용|조치|이슈|조건|발행 방법|다음 할 일|계약 규모)$/
+  // 담당 고르기 — 이슈 · CS 지원 · 일정은 영업 인력 + CS 인력(CS 지원은 CS 먼저)
+  var STAFF_TABS = { '이슈': '담당', '지원이력': '담당', '일정': '담당 영업' }
+  function staff(L, tab) {
+    var a = L['담당 영업'] || [], c = L['CS 인력'] || [], seen = {}
+    return (tab === '지원이력' ? c.concat(a) : a.concat(c)).filter(function (x) { x = String(x).trim(); if (!x || seen[x]) return false; seen[x] = 1; return true })
+  }
   var lists = null
   function loadLists() {
     if (lists) return Promise.resolve(lists)
@@ -1340,6 +1346,7 @@
       var fields = FORM[tab].filter(function (h) { return head.indexOf(h) >= 0 })
       var opts = function (h) {
         if (h === '고객명') return L['고객']
+        if (STAFF_TABS[tab] === h) return staff(L, tab)
         var p = (PICK_BY[tab] || {})[h] || PICK[h]
         return Array.isArray(p) ? p : (p ? L[p] || [] : null)
       }
@@ -1796,7 +1803,7 @@
   // 고르기 목록 이름 → 그 값을 쓰는 탭 · 칸(이름을 바꿀 때 함께 바꿀 곳)
   var LIST_USE = { '담당 영업': [['고객', '담당 영업'], ['영업기회', '담당 영업'], ['영업활동', '담당 영업'], ['일정', '담당 영업'], ['이슈', '담당'], ['지원이력', '담당'], ['실적', '영업 담당']],
     '업종': [['고객', '업종']], '세부 업종': [['고객', '세부 업종']], '청구 주기': [['유지보수', '청구 주기'], ['계약', '청구 주기']], '자동연장': [['유지보수', '자동연장']],
-    '활동 유형': [['영업활동', '유형']], '일정 유형': [['일정', '유형']], '일정 상태': [['일정', '상태']], 'CS 유형': [['지원이력', '유형']], 'CS 상태': [['지원이력', '상태']],
+    '활동 유형': [['영업활동', '유형']], '일정 유형': [['일정', '유형']], '일정 상태': [['일정', '상태']], 'CS 유형': [['지원이력', '유형']], 'CS 상태': [['지원이력', '상태']], 'CS 인력': [['이슈', '담당'], ['지원이력', '담당'], ['일정', '담당 영업']],
     '신규여부': [['영업기회', '신규여부']], '판매형태': [['영업기회', '판매형태']], '수금 상태': [['수금', '상태']] }
   var LOCKED = ['유지보수 상태', '캘린더']  // (화면 계산이 이 값들에 기대고 있어 여기서는 못 바꿈)
   // ---------- 사용자(계정) — 앱은 「이 시트를 공유받은 Google 계정」만 열린다. 그래서 계정 등록 = 시트(와 회의록 · 음성 폴더) 공유 ----------
@@ -1874,7 +1881,7 @@
       if (view !== 'set') return
       var LH = d['목록'].head.filter(Boolean), LR = d['목록'].rows
       var col = function (h) { return LR.map(function (r) { return String(r[h] == null ? '' : r[h]).trim() }).filter(Boolean) }
-      var cur = PREF.setList && LH.indexOf(PREF.setList) >= 0 && PREF.setList !== '담당 영업' ? PREF.setList : '업종'
+      var cur = PREF.setList && LH.indexOf(PREF.setList) >= 0 && PREF.setList !== '담당 영업' && PREF.setList !== 'CS 인력' ? PREF.setList : '업종'
       var chip = function (h, v) { return '<span class="chip2">' + esc(v) + '<button data-ren="' + esc(v) + '" data-l="' + esc(h) + '" title="이름 바꾸기">✎</button><button data-del="' + esc(v) + '" data-l="' + esc(h) + '" title="목록에서 빼기">✕</button></span>' }
       var editor = function (h) { return '<div class="chips">' + col(h).map(function (v) { return chip(h, v) }).join('') + '</div><div class="addline"><input data-in="' + esc(h) + '" placeholder="새 값 넣기" autocomplete="off"><button class="primary" data-add="' + esc(h) + '">더하기</button></div>' }
       var st = d['단계'].rows.slice().sort(function (a, b) { return Number(a['순서']) - Number(b['순서']) })
@@ -1887,8 +1894,9 @@
           '<div id="usersBody"><p class="muted small">등록된 계정 불러오는 중…</p></div>' +
           '<p class="hint">새 계정이 로그인할 때 「액세스 차단됨 · 앱이 테스트 중」이 뜨면, 구글 클라우드의 테스트 사용자 목록에도 그 이메일을 넣어야 해요(프로젝트 관리자만): <a href="https://console.cloud.google.com/auth/audience?project=309873215811" target="_blank" rel="noopener">테스트 사용자 등록 화면 열기</a></p></section>' +
         '<section class="sbox"><h3>영업 인력</h3><p class="hint">담당 영업 고르기 목록이에요. 사람이 오거나 떠나면 여기서 더하고 빼세요. 빼도 예전 기록의 담당 이름은 그대로 남아요. ✎로 이름을 바꾸면 다른 탭에 적힌 담당 이름도 함께 바꿀지 물어봐요. (시트 「목록」 탭 「담당 영업」 칸 — 모두 함께 씀)</p>' + editor('담당 영업') + '</section>' +
+        (LH.indexOf('CS 인력') >= 0 ? '<section class="sbox"><h3>CS 인력</h3><p class="hint">CS팀 사람 목록이에요. 이슈 · CS 지원 · 일정의 담당 고르기에 영업 인력과 함께 나오고(CS 지원은 CS팀 먼저), 영업 현황 · 담당자별 집계에는 들어가지 않아요. 앱에 로그인하려면 위 「사용자(계정) 등록」에 메일도 넣어 주세요. (시트 「목록」 탭 「CS 인력」 칸)</p>' + editor('CS 인력') + '</section>' : '') +
         '<section class="sbox"><h3>고르기 목록</h3><p class="hint">입력 창의 고르기 상자에 나오는 값이에요(시트 「목록」 탭). 유지보수 상태 · 캘린더는 화면 계산에 쓰여 여기서는 못 바꿔요.</p>' +
-        '<select id="setList">' + LH.filter(function (x) { return x !== '담당 영업' && LOCKED.indexOf(x) < 0 }).map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>' }).join('') + '</select>' + editor(cur) + '</section>' +
+        '<select id="setList">' + LH.filter(function (x) { return x !== '담당 영업' && x !== 'CS 인력' && LOCKED.indexOf(x) < 0 }).map(function (x) { return '<option' + (x === cur ? ' selected' : '') + '>' + esc(x) + '</option>' }).join('') + '</select>' + editor(cur) + '</section>' +
         '<section class="sbox"><h3>영업기회 등급 · 수주율</h3><p class="hint">등급별 기대 순매출 = 순매출 × 수주율. 저장하면 영업기회 화면 계산이 바로 바뀌어요(시트 「단계」 탭).</p><div class="tw"><table class="tbl"><tr><th>등급</th><th>구분</th><th>수주율(%)</th><th>설명</th></tr>' +
         st.map(function (x) { return '<tr><td><span class="badge b-' + bc(x['단계']) + '">' + esc(x['단계']) + '</span></td><td>' + esc(x['구분']) + '</td><td><input class="prob" type="number" min="0" max="100" data-srow="' + x._row + '" value="' + esc(x['확률(%)']) + '" style="width:80px"></td><td class="wrap">' + esc(x['설명'] || '') + '</td></tr>' }).join('') +
         '</table></div><div class="row"><button class="primary" id="saveProb">수주율 저장</button></div></section>' +
@@ -2066,6 +2074,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
