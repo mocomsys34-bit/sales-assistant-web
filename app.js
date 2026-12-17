@@ -217,7 +217,7 @@
   function navIcon(k) { return '<svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + (NAVI[k] || 'M4 4h16v16H4z') + '"/></svg>' }
   function shell() {
     app.innerHTML =
-      '<header><div class="top"><span class="logo">' + esc(String(CFG.title || '영').charAt(0)) + '</span><b>' + esc(CFG.title) + '</b><span class="sp"></span>' +
+      '<header><div class="top"><span class="brand"><img class="blogo" src="logo.png" alt="Innotena"><b>' + esc(CFG.title) + '</b></span><span class="sp"></span>' +
       '<button class="icon" id="speak" title="새 답 음성을 저절로 틀기">' + (speakOn ? '🔊' : '🔇') + '</button>' +
       '<button class="icon av" id="menuBtn" title="메뉴">' + esc(String(auth.me.name || '?').charAt(0)) + '</button></div>' +
       '<nav id="tabs">' + VIEWS.filter(function (v) { return v[0] === 'set' || v[0] === view || !(PREF.navHide || {})[v[0]] }).map(function (v) { return '<button data-v="' + v[0] + '"' + (v[0] === view ? ' class="on"' : '') + '>' + navIcon(v[0]) + '<span>' + v[1] + '</span></button>' }).join('') + '</nav>' +
@@ -531,6 +531,7 @@
         var buy = buyers(d['계약'].rows, d['유지보수'].rows)
         t.rows.forEach(function (r) { r._m = best[r['고객명']] || (buy[r['고객명']] ? '납품 중' : '구매 전') }); return t })
       : tab === '유지보수' ? readTab(tab).then(function (t) { markM(t.rows); return t })
+      : tab === '계약' ? readMany(['계약', '유지보수']).then(function (d) { var t = d['계약']; markDlv(t.rows, markM(d['유지보수'].rows)); return t })
       : readTab(tab)
     load.then(function (t) {
       var st = (t.stages || []).slice().sort(function (a, b) { return Number(a['순서']) - Number(b['순서']) })
@@ -563,6 +564,7 @@
           '<select id="oown"><option value="">담당 전체</option>' + owners.map(function (x) { return '<option>' + esc(x) + '</option>' }).join('') + '</select>' +
           '<select id="ost"><option value="open">영업 중 (A~D)</option><option value="">전체 (계약 · 실주 포함)</option>' + PORDER.map(function (s) { return '<option>' + esc(s) + '</option>' }).join('') + '</select>'
       }
+      if (tab === '계약') extra = '<select id="kst"><option value="">계약 전체</option><option value="dlv">납품 · 구축 중 (검수 전)</option><option value="late">그중 검수 지연 (계약 종료일 지남)</option></select>'
       if (tab === '지원이력') extra = '<select id="cst"><option value="">전체</option><option value="open">안 끝난 것(접수 · 처리 중 · 보류)</option><option>완료</option></select>'
       var IND = function (r) { var x = String(r['업종'] || '').trim(); return !x || x === '미분류' ? '기타' : x }
       var SUB = function (r) { var x = String(r['세부 업종'] || '').trim(); return !x || x === '확인 필요' ? '기타' : x }
@@ -622,6 +624,7 @@
           var plan = xs = xs.filter(function (r) { return (!oy || String(r['사업연도']) === oy) && (!ow || r['담당 영업'] === ow) })
           xs = xs.filter(function (r) { return os === 'open' ? OPEN.indexOf(r['단계']) >= 0 : !os || r['단계'] === os })
         }
+        if (tab === '계약') { var ks = $('#kst').value; if (ks) xs = xs.filter(function (r) { return r._s === '납품 중' && (ks !== 'late' || r._late) }) }
         if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs }) }
         if (tab === '유지보수' || tab === '고객') {
           var ms = $('#mst').value, mstat = function (r) { return tab === '고객' ? r._m : (r._s || r['상태'] || '미계약') }
@@ -825,6 +828,7 @@
   }
   function mtags(r) {
     var k = billKind(r), h = ''
+    if (r['상태'] === '납품 중' && /^\d{4}-\d{2}-\d{2}/.test(String(r['종료일'] || '')) && String(r['종료일']).slice(0, 10) < today()) h += '<span class="tag rev" title="계약 종료일(' + esc(String(r['종료일']).slice(0, 10)) + ')이 지났는데 검수일이 없어요 — 계약에 검수일을 넣어 주세요">검수 지연</span>'
     if (String(r['발행 구분'] || r['발행 방법'] || '').trim()) h += '<span class="tag ' + (k.rev ? 'rev' : 'fwd') + '" title="' + (k.rev ? '역발행' + (r['계약사'] ? ' — ' + esc(r['계약사']) : '') : '정발행') + '">' + (k.rev ? (r['계약사'] && cn(r['계약사']) !== cn(r['고객명']) ? esc(r['계약사']) + ' · ' : '') + '역발행' : '정발행') + '</span>'
     if (k.site) h += '<span class="tag site" title="' + esc(r['검수 · 발행 사이트'] || '') + '">사이트 검수</span>'
     return h
@@ -1213,7 +1217,7 @@
   var MRANK = ['만료 임박', '계약 중', '기간 만료', '무상', '납품 중', '미계약', '해지(이전 계약)']
   // 화면 이름 — 시트에는 짧은 값(계약 중 · 무상 · 미계약 · 해지(이전 계약))이 그대로 들어 있다
   var MORDER = ['계약 중', '무상', '미계약', '만료 임박', '기간 만료', '해지(이전 계약)', '납품 중']
-  var MLABEL = { '납품 중': '납품 중(계약 · 무상 전)', '계약 중': '유상 유지보수', '무상': '무상 유지보수', '미계약': '유지보수 미계약', '해지(이전 계약)': '기타' }
+  var MLABEL = { '납품 중': '납품 · 구축 중(검수 전)', '계약 중': '유상 유지보수', '무상': '무상 유지보수', '미계약': '유지보수 미계약', '해지(이전 계약)': '기타' }
   function mlabel(s) { return MLABEL[s] || s }
   // 화면에 보이는 유지보수 상태(r._s) — 시트 「상태」는 그대로 두고, 날짜로 판정:
   //  계약 중 · 무상인데 종료일이 지났으면 「기간 만료」, 60일 안에 끝나면 「만료 임박」(같은 고객의 다음 계약이 이어 있으면 빼고)
@@ -1261,6 +1265,19 @@
     })
     return Object.keys(by).sort().map(function (k) { return by[k] }).concat([tot]).map(function (x) { x.rate = x.won + x.lost ? Math.round(x.won * 1000 / (x.won + x.lost)) / 10 : null; return x })
   }
+  // 새 계약의 유지보수 줄 — 검수일이 있으면 무상(검수일부터), 없으면 「납품 중」(검수일을 넣을 때까지, 계약 종료일이 지나도 그대로)
+  function newMaint(k, row) {
+    var g = k['검수일'], name = (k['계약명'] || '') + ' — 무상'
+    if (g) return { '고객명': k['고객명'], '유지보수 계약명': name, '제품': k['제품'] || '', '연도': String(g).slice(0, 4), '시작일': g, '종료일': k['무상 종료일'] || yearAfter(g, -1), '검수일': g, '상태': '무상', '메모': '새 계약(계약 ' + row + '행) — 검수일부터 무상' }
+    var s0 = k['계약 시작일'] || k['계약일'] || ''
+    return { '고객명': k['고객명'], '유지보수 계약명': name, '제품': k['제품'] || '', '연도': String(s0 || today()).slice(0, 4), '시작일': s0, '종료일': k['계약 종료일'] || '', '상태': '납품 중', '메모': '납품 · 구축 중 — 계약 ' + row + '행. 계약에 검수일을 넣으면 무상으로 넘어가요' }
+  }
+  // 검수일을 넣은 계약의 「납품 중」 줄 — 같은 계약명(— 무상)이 있으면 그것, 없으면 그 고객의 납품 중 줄 모두
+  function deliveredRows(rows, k) {
+    var mine = (rows || []).filter(function (x) { return x['고객명'] === k['고객명'] && x['상태'] === '납품 중' })
+    var same = mine.filter(function (x) { return String(x['유지보수 계약명'] || '') === (k['계약명'] || '') + ' — 무상' })
+    return same.length ? same : mine
+  }
   // 계약(수주)이 된 영업기회 → 계약 탭에 넣을 값. 같은 고객 · 같은 계약명이 이미 있으면 null
   function wonContract(o, row, contracts) {
     var name = String(o['고객명'] || '').trim(), title = String(o['건명'] || '').trim() || name; if (!name) return null
@@ -1268,6 +1285,16 @@
     if (mine.some(function (k) { return String(k['계약명'] || '').trim() === title })) return null
     return { '고객명': name, '계약명': title, '제품': o['제품'] || '', '계약금액(원)': o['금액(원)'] || '', '매입금액(원)': o['매입(원)'] || '', '순매출(원)': o['순매출(원)'] || '',
       '신규여부': mine.length ? '기존' : '신규', '메모': '영업기회 ' + row + '행에서 계약으로' + (o['사업연도'] ? ' · 사업연도 ' + o['사업연도'] : '') + ' — 계약일 · 검수일 · 무상 종료일은 날인 · 검수 뒤 채움' }
+  }
+  // 계약 줄에 납품 · 구축 중 표시 — 그 계약의 유지보수 줄이 「납품 중」(검수 전)이거나 무상이 아직 시작 전이면
+  function markDlv(contracts, maints) {
+    var by = {}; (maints || []).forEach(function (x) { if (x._s === '납품 중') (by[x['고객명']] = by[x['고객명']] || []).push(x) })
+    ;(contracts || []).forEach(function (k) {
+      var ms = by[k['고객명']] || [], hit = ms.filter(function (x) { return String(x['유지보수 계약명'] || '') === (k['계약명'] || '') + ' — 무상' })[0]
+      if (!hit) return
+      k._s = '납품 중'; k._late = !k['검수일'] && /^\d{4}-\d{2}-\d{2}/.test(String(k['계약 종료일'] || '')) && String(k['계약 종료일']).slice(0, 10) < today()
+    })
+    return contracts
   }
   function LIVE(r) { return r['상태'] === '계약 중' || r['상태'] === '기간 만료' ? 1 : 0 }
   function dayLabel(d) {
@@ -1553,6 +1580,21 @@
           return api('/values/' + rng('고객', 'A' + cr._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [crow] } }).then(function () {
             append('변경기록', [nowKst(), auth.me.name + '(화면)', '고객', cr._row, '고침(CS 기록에서): ' + Object.keys(upd).map(function (k) { return k + '=' + upd[k] }).join(' · ').slice(0, 300)]).catch(function () {}); lists = null; return n })
         })
+        // 검수일을 넣으면(납품 완료) 그 계약의 「납품 중」 유지보수 줄 → 무상(검수일부터 1년, 무상 종료일이 있으면 그날까지)
+        if (tab === '계약' && r && got['검수일'] && !r['검수일']) save = save.then(function (n) {
+          return readTab('유지보수').then(function (t) {
+            var hit = deliveredRows(t.rows, got)
+            return Promise.all(hit.map(function (x) {
+              var upd = { '상태': '무상', '시작일': got['검수일'], '종료일': got['무상 종료일'] || yearAfter(got['검수일'], -1), '메모': (x['메모'] ? x['메모'] + '\n' : '') + '검수 ' + got['검수일'] + ' — 납품 완료, 무상으로' }
+              if (t.head.indexOf('검수일') >= 0) upd['검수일'] = got['검수일']
+              var row = t.head.map(function (h) { var v = h in upd ? upd[h] : (x[h] == null ? '' : x[h]); return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v })
+              return api('/values/' + rng('유지보수', 'A' + x._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [row] } }).then(function () {
+                append('변경기록', [nowKst(), auth.me.name + '(화면)', '유지보수', x._row, '고침(검수일에서): 납품 중 → 무상 ' + upd['시작일'] + '~' + upd['종료일']]).catch(function () {})
+                toast('검수 완료 — 유지보수 ' + x._row + '행을 무상(' + upd['시작일'] + '~' + upd['종료일'] + ')으로 바꿨어요')
+              })
+            }))
+          }).then(function () { return n }, function () { return n })
+        })
         // 계약의 무상 종료일이 바뀌면 그 고객의 「무상」 유지보수 줄 종료일(과 검수일)도 맞춘다
         if (tab === '계약' && got['무상 종료일'] && (!r || String(r['무상 종료일'] || '') !== String(got['무상 종료일']))) save = save.then(function (n) {
           return readTab('유지보수').then(function (t) {
@@ -1568,13 +1610,13 @@
           }).then(function () { return n }, function () { return n })
         })
         // 새 계약(영업기회 전환이든 계약 탭에서 바로든) → 무상 줄 하나: 시작 전엔 「납품 중」, 검수일 · 계약 종료일 다음 날부터 「무상」 — 미계약이던 고객도 이렇게 다시 계약 고객이 된다
-        if ((extra.opp || (tab === '계약' && !r)) && got['무상 종료일'] && got['구분'] !== '서비스') save = save.then(function (n) {
-          var s0 = got['검수일'] || (got['계약 종료일'] ? new Date(Date.parse(got['계약 종료일']) + 864e5).toISOString().slice(0, 10) : got['계약일'])
-          var mv = { '고객명': got['고객명'], '유지보수 계약명': (got['계약명'] || '') + ' — 무상', '제품': got['제품'] || '', '연도': String(s0 || '').slice(0, 4), '시작일': s0, '종료일': got['무상 종료일'], '검수일': got['검수일'] || '', '상태': '무상', '메모': '영업기회에서 계약 전환 (계약 ' + n + '행)' }
+        if ((extra.opp || (tab === '계약' && !r)) && got['구분'] !== '서비스') save = save.then(function (n) {
+          var mv = newMaint(got, n)
+          var s0 = mv['시작일']
           return api('/values/' + rng('유지보수', 'A1:AZ1')).then(function (j) {
             var mh = ((j.values || [])[0] || []).map(function (x) { return String(x).trim() })
             return append('유지보수', mh.map(function (h) { var v = h in mv ? mv[h] : ''; return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v }))
-          }).then(function () { append('변경기록', [nowKst(), auth.me.name + '(화면)', '유지보수', '', '추가: ' + got['고객명'] + ' 무상 ' + s0 + '~' + got['무상 종료일'] + ' (계약 전환)']).catch(function () {}); return n })
+          }).then(function () { append('변경기록', [nowKst(), auth.me.name + '(화면)', '유지보수', '', '추가: ' + got['고객명'] + ' ' + mv['상태'] + ' ' + (s0 || '') + '~' + (mv['종료일'] || '') + ' (새 계약 ' + n + '행)']).catch(function () {}); return n })
         })
         if (extra.opp) save = save.then(function (n) {
           var o = extra.opp, cv = Object.assign({}, o.cur, { '단계': '계약', '등급': '계약', '확률(%)': 100, '단계 변경일': today(), '수정일': today() })
@@ -2195,6 +2237,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { custSplit: custSplit, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
