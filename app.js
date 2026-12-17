@@ -1477,7 +1477,7 @@
       var b = r['기준'] || '실적'
       ;(by[y] = by[y] || {})[b] = by[y][b] || {}
       by[y][b][r['구분']] = { s: nz(r['매출액(원)']), b: nz(r['매입액(원)']), n: nz(r['순매출액(원)']),
-        c: blank(r['비용(원)']) ? null : nz(r['비용(원)']), o: blank(r['영업이익(원)']) ? null : nz(r['영업이익(원)']), p: blank(r['계획 매출(원)']) ? null : nz(r['계획 매출(원)']) }
+        c: blank(r['비용(원)']) ? null : nz(r['비용(원)']), o: blank(r['영업이익(원)']) ? null : nz(r['영업이익(원)']), p: blank(r['계획 매출(원)']) ? null : nz(r['계획 매출(원)']), po: blank(r['계획 영업이익(원)']) ? null : nz(r['계획 영업이익(원)']) }
     })
     return Object.keys(by).map(Number).sort().map(function (y) {
       var src = est && by[y]['추정'] ? by[y]['추정'] : (by[y]['실적'] || by[y]['추정'])
@@ -1560,9 +1560,9 @@
         '<div><span>계획 대비</span><b>' + (tot.p ? pct(tot.s, tot.p) : '–') + '<small>' + (tot.p ? ' 계획 ' + eok(tot.p) : '') + '</small></b></div></div>'
       h += '<h4>연도별 매출 · 순매출 · 영업이익</h4>' + svgBars(Y, [{ name: '매출', color: '#9db7fb', vals: pl.map(function (o) { return o['전체'].part ? null : o['전체'].s }) }, { name: '순매출', color: '#3b6cf6', vals: pl.map(function (o) { return o['전체'].part ? null : o['전체'].n }) }], false,
         { name: '영업이익', color: DCOL['영업이익'], vals: pl.map(function (o) { return o['전체'].o }) })
-      h += '<h4>연도별 손익표</h4><div class="tw"><table class="tbl num"><tr><th>연도</th><th>매출 <small>(전년 대비)</small></th><th>매입</th><th>순매출</th><th>비용</th><th>영업이익 <small>(전년 대비)</small></th><th>이익률</th><th>계획 매출</th><th>달성률</th></tr>' +
+      h += '<h4>연도별 손익표</h4><div class="tw"><table class="tbl num"><tr><th>연도</th><th>매출 <small>(전년 대비)</small></th><th>매입</th><th>순매출</th><th>비용</th><th>영업이익 <small>(전년 대비)</small></th><th>이익률</th><th>계획 매출</th><th>매출 달성률</th><th>계획 영업이익</th><th>이익 달성률</th></tr>' +
         pl.slice().reverse().map(function (o, i, a) { var t = o['전체'], p = a[i + 1] && a[i + 1]['전체']
-          return '<tr><td>' + o.y + (o.est ? '<small>추정</small>' : '') + '</td><td class="nw">' + money(t.s) + (p && !t.part && !p.part ? gp(t.s, p.s) : '') + '</td><td>' + money(t.b) + '</td><td>' + money(t.n) + '</td><td>' + (t.c == null ? '–' : money(t.c)) + '</td><td class="nw' + (t.o < 0 ? ' neg' : '') + '">' + (t.o == null ? '–' : money(t.o) + (p && p.o != null ? gp(t.o, p.o) : '')) + '</td><td>' + (t.o == null ? '–' : pct(t.o, t.s)) + '</td><td>' + (t.p ? money(t.p) : '–') + '</td><td>' + (t.p ? pct(t.s, t.p) : '–') + '</td></tr>' }).join('') + '</table></div>'
+          return '<tr><td>' + o.y + (o.est ? '<small>추정</small>' : '') + '</td><td class="nw">' + money(t.s) + (p && !t.part && !p.part ? gp(t.s, p.s) : '') + '</td><td>' + money(t.b) + '</td><td>' + money(t.n) + '</td><td>' + (t.c == null ? '–' : money(t.c)) + '</td><td class="nw' + (t.o < 0 ? ' neg' : '') + '">' + (t.o == null ? '–' : money(t.o) + (p && p.o != null ? gp(t.o, p.o) : '')) + '</td><td>' + (t.o == null ? '–' : pct(t.o, t.s)) + '</td><td>' + (t.p ? money(t.p) : '–') + '</td><td>' + (t.p ? pct(t.s, t.p) : '–') + '</td><td>' + (t.po ? money(t.po) : '–') + '</td><td class="' + (t.po && t.o != null && t.o < t.po ? 'neg' : '') + '">' + (t.po && t.o != null ? pct(t.o, t.po) : '–') + '</td></tr>' }).join('') + '</table></div>'
       h += '<p class="hint">보안사업부(Mpower) 손익 — 회사 「YYYY년 실적」 엑셀의 월별손익(그 해에 인식한 금액). 비용 = 제조원가 + 판관비. 2010년은 사업부 구분이 없어 제품(Mpower)만, 2011년은 판관비 · 영업이익 칸이 없어 비어 있어요. 17년 영업이익 합계 ' + eok(cum) + '.</p>'
     } else if (dMode === 'cat') {
       h += '<div class="kpi">' + DCAT.map(function (k) { var c = last[k], p = prev && prev[k]
