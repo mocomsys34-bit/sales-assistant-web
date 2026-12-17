@@ -18,7 +18,7 @@
   var SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
   var API = 'https://sheets.googleapis.com/v4/spreadsheets/'
   var K = { auth: 'ss-auth', sheet: 'ss-sheet', speak: 'ss-speak', state: 'ss-oauth-state' }
-  var VIEWS = [['chat', '채팅'], ['dash', '현황'], ['일정', '일정'], ['board', '보드'], ['고객', '고객'], ['유지보수', '유지보수'], ['수금', '계산서'], ['계약', '계약'], ['영업기회', '영업기회'], ['영업활동', '활동'], ['이슈', '이슈'], ['회의록', '회의록'], ['지원이력', 'CS 지원'], ['set', '설정']]
+  var VIEWS = [['chat', '채팅'], ['dash', '현황'], ['일정', '일정'], ['고객', '고객'], ['유지보수', '유지보수'], ['수금', '계산서'], ['계약', '계약'], ['영업기회', '영업기회'], ['영업활동', '활동'], ['board', '보드'], ['이슈', '이슈'], ['회의록', '회의록'], ['지원이력', 'CS 지원'], ['set', '설정']]
   // 이 기기 화면 설정(설정 탭) — 보이는 메뉴 · 시작 화면 · 현황에 보일 것
   var PREF = (function () { try { return JSON.parse(localStorage.getItem('sa.prefs') || '{}') } catch (e) { return {} } })()
   function savePref() { localStorage.setItem('sa.prefs', JSON.stringify(PREF)) }
@@ -524,7 +524,7 @@
       var main = $('#main')
       var extra = ''
       if (tab === '일정') extra = '<div class="seg" id="cal">' + ['영업', 'CS', '전체'].map(function (k) { return '<button data-k="' + k + '"' + (k === calKind ? ' class="on"' : '') + '>' + (k === '전체' ? '전체' : k + ' 캘린더') + '</button>' }).join('') + '</div>' +
-        '<div class="filters"><span class="seg small" id="calMode"><button data-m="list"' + (calMode === 'list' ? ' class="on"' : '') + '>목록</button><button data-m="month"' + (calMode === 'month' ? ' class="on"' : '') + '>달력</button></span>' +
+        '<div class="filters"><span class="seg small" id="calMode"><button data-m="month"' + (calMode === 'month' ? ' class="on"' : '') + '>달력</button><button data-m="list"' + (calMode === 'list' ? ' class="on"' : '') + '>목록</button></span>' +
         '<label><input type="checkbox" id="mine" checked> 내 일정만</label><label class="pastOpt"><input type="checkbox" id="past"> 지난 일정도</label></div>'
       if (tab === '수금') {
         var months = {}; rows.forEach(function (r) { var m = String(r['청구 예정일']).slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) months[m] = 1 })
@@ -638,7 +638,7 @@
           var day = ''
           if (tab === '일정' && r['날짜'] !== lastDay) { lastDay = r['날짜']; day = '<div class="day">' + esc(dayLabel(r['날짜'])) + '</div>' }
           var head = tab === '일정' ? esc([r['시작'], r['끝']].filter(Boolean).join('–') || '종일') + ' · <b>' + esc(r['고객명'] || r['유형'] || '') + '</b>' : '<b>' + esc(r[tt[0]]) + '</b>'
-          var cb = ''; if (tab !== '고객' && tab !== '일정' && r['고객명']) cb = '<button class="cust" data-cust="' + esc(r['고객명']) + '" title="고객 한눈에 보기">고객 보기 ›</button>'
+          var cb = ''; if (tab !== '고객' && r['고객명']) cb = '<button class="cust" data-cust="' + esc(r['고객명']) + '" title="고객 한눈에 보기">고객 보기 ›</button>'
           return day + '<div class="rec' + (FORM[tab] ? ' edit' : '') + '" data-row="' + r._row + '"><div class="h">' + head + (badge ? '<span class="badge b-' + bc(badge) + '">' + esc(tab === '유지보수' || tab === '고객' ? mlabel(badge) : badge) + '</span>' : '') + (tab === '유지보수' ? mtags(r) : '') + cb + '</div>' +
             '<div class="t">' + esc(r[tt[1]]) + '</div><dl>' + t.head.filter(function (h) { return h && tt.indexOf(h) < 0 && h !== '단계' && h !== '상태' && h !== '유형' && !(tab === '일정' && /^(날짜|시작|끝|고객명)$/.test(h)) && String(r[h]).trim() !== '' })
             .map(function (h) { return '<dt>' + esc(h.replace(/\(.*\)$/, '')) + '</dt><dd>' + val(h, r[h]) + '</dd>' }).join('') + '</dl></div>'
@@ -655,7 +655,7 @@
       if (tab === '일정') {
         $('#cal').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; calKind = b.getAttribute('data-k'); localStorage.setItem('sa.calKind', calKind)
           Array.prototype.forEach.call($('#cal').children, function (x) { x.classList.toggle('on', x === b) }); draw() }
-        $('#calMode').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; calMode = b.getAttribute('data-m'); localStorage.setItem('sa.calMode', calMode)
+        $('#calMode').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; calMode = b.getAttribute('data-m'); localStorage.setItem('sa.calMode2', calMode)
           Array.prototype.forEach.call($('#calMode').children, function (x) { x.classList.toggle('on', x === b) }); draw() }
       }
       if (tab === '유지보수') $('#mMode').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; mMode = b.getAttribute('data-m'); localStorage.setItem('sa.mMode', mMode)
@@ -679,7 +679,7 @@
     }, function (e) { if (e.message !== 'auth' && e.message !== 'access') $('#main').innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
   }
   // 일정 달력 — 한 달 칸(월요일 시작), 칸을 누르면 그날로 새 일정, 일정을 누르면 고치기
-  var calKind = localStorage.getItem('sa.calKind') || '영업', calMode = localStorage.getItem('sa.calMode') || 'list', calMonth = ''
+  var calKind = localStorage.getItem('sa.calKind') || '영업', calMode = localStorage.getItem('sa.calMode2') || 'month', calMonth = ''  // 달력 먼저(v23)
   function monthGrid(xs) {
     var ym = calMonth || thisMonth(), y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7))
     var first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7
@@ -1092,14 +1092,14 @@
   }
 
   // ---------- 고객 한눈에 — 계약 · 유지보수 · 계산서 · 영업기회 · CS · 이슈 · 일정을 한 화면에, 누르면 고치기 ----------
-  var CTABS = ['고객', '계약', '유지보수', '수금', '영업기회', '지원이력', '이슈', '일정', '영업활동']
+  var CTABS = ['고객', '계약', '유지보수', '수금', '영업기회', '지원이력', '이슈', '일정', '영업활동', '회의록']
   function showCustomer(name) {
     var d = $('#cview') || document.createElement('div'); d.id = 'cview'; d.className = 'sheet wide'
     if (!d.parentNode) { d.innerHTML = '<div class="card"><p class="muted">불러오는 중…</p></div>'; document.body.appendChild(d) }
     d.onclick = function (e) { if (e.target === d) d.remove() }
     readMany(CTABS).then(function (D) {
       var of = function (t) { return D[t].rows.filter(function (r) { return r['고객명'] === name }) }
-      var c = of('고객')[0] || null, K = of('계약'), M = of('유지보수'), B = of('수금'), O = of('영업기회'), S = of('지원이력'), I = of('이슈'), E = of('일정'), A = of('영업활동')
+      var c = of('고객')[0] || null, K = of('계약'), M = of('유지보수'), B = of('수금'), O = of('영업기회'), S = of('지원이력'), I = of('이슈'), E = of('일정'), A = of('영업활동'), N = of('회의록')
       var by = function (k, desc) { return function (a, b) { var x = String(a[k] || ''), y = String(b[k] || ''); return desc ? y.localeCompare(x) : x.localeCompare(y) } }
       K.sort(by('계약일', true)); M.sort(function (a, b) { return LIVE(b) - LIVE(a) || String(b['종료일']).localeCompare(String(a['종료일'])) })
       markM(M)
@@ -1119,7 +1119,8 @@
       }
       var badge = function (k) { return function (r) { return r[k] ? '<span class="badge b-' + bc(r[k]) + '">' + esc(k === '_s' ? mlabel(r[k]) : r[k]) + '</span>' : '' } }
       var sec = function (title, add, body) { return '<section><div class="sh"><h4>' + title + '</h4>' + (add ? '<button class="mini" data-add="' + add[0] + '">＋ ' + add[1] + '</button>' : '') + '</div>' + body + '</section>' }
-      var info = c ? [['업종', [c['업종'], c['세부 업종']].filter(Boolean).join(' · ')], ['지역', c['지역']], ['담당 영업', c['담당 영업']], ['고객 담당자', c['고객 담당자']], ['연락처', c['연락처']], ['최근 CS', c['최근 CS']], ['메모', c['메모']]]
+      var shownC = { '고객명': 1, '업종': 1, '세부 업종': 1 }
+      var info = c ? [['업종', [c['업종'], c['세부 업종']].filter(Boolean).join(' · ')]].concat(D['고객'].head.filter(function (h) { return h && !shownC[h] }).map(function (h) { return [h, c[h]] }))
         .filter(function (x) { return String(x[1] || '').trim() }).map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>' }).join('') : ''
       var h = '<div class="card"><div class="ctop"><div><h3>' + esc(name) + ' <span class="badge b-' + bc(best) + '">' + esc(mlabel(best)) + '</span></h3>' +
         '<p class="file">' + (c ? '고객 탭 ' + c._row + '행' : '고객 탭에 없는 이름이에요') + '</p></div><span class="sp"></span>' +
@@ -1138,8 +1139,10 @@
         sec('영업기회 ' + O.length + '건', ['영업기회', '영업기회'], tbl('영업기회', O, [[badge('단계'), '등급'], ['사업연도', '연도'], ['건명', '건명', 'wrap'], ['금액(원)', '매출'], ['예상 계약월', '계약 시기', 'nw'], ['진행 상황', '진행 상황', 'wrap']])) +
         sec('CS 지원 ' + S.length + '건', ['지원이력', 'CS 기록'], tbl('지원이력', S.sort(by('날짜', true)), [['날짜', '날짜', 'nw'], ['유형', '유형'], ['요청 내용', '요청 내용', 'wrap'], ['담당', '담당'], [badge('상태'), '상태']])) +
         sec('이슈 ' + I.length + '건', ['이슈', '이슈'], tbl('이슈', I.sort(by('등록일', true)), [['등록일', '등록일', 'nw'], ['이슈', '이슈', 'wrap'], ['담당', '담당'], [badge('상태'), '상태']])) +
-        sec('일정 · 활동', ['일정', '일정'], tbl('일정', E.filter(function (r) { return String(r['날짜']) >= today() }).sort(by('날짜')), [['날짜', '날짜', 'nw'], ['유형', '유형'], ['내용', '내용', 'wrap'], ['담당 영업', '담당']], '다가오는 일정이 없어요') +
-          tbl('영업활동', A.sort(by('날짜', true)).slice(0, 5), [['날짜', '날짜', 'nw'], ['유형', '유형'], ['내용', '최근 활동', 'wrap']], '활동 기록이 없어요')) +
+        sec('일정 ' + E.length + '건', ['일정', '일정'], tbl('일정', E.filter(function (r) { return String(r['날짜']) >= today() }).sort(by('날짜')), [['날짜', '다가오는 날', 'nw'], [function (r) { return esc([r['시작'], r['끝']].filter(Boolean).join('–')) }, '시간', 'nw'], ['유형', '유형'], ['내용', '내용', 'wrap'], ['담당 영업', '담당']], '다가오는 일정이 없어요') +
+          (E.some(function (r) { return String(r['날짜']) < today() }) ? '<p class="muted small" style="margin:8px 0 2px">지난 일정</p>' + tbl('일정', E.filter(function (r) { return String(r['날짜']) < today() }).sort(by('날짜', true)).slice(0, 20), [['날짜', '날짜', 'nw'], ['유형', '유형'], ['내용', '내용', 'wrap'], ['담당 영업', '담당'], [badge('상태'), '상태']]) : '')) +
+        sec('영업활동 ' + A.length + '건', ['영업활동', '활동'], tbl('영업활동', A.sort(by('날짜', true)).slice(0, 30), [['날짜', '날짜', 'nw'], ['유형', '유형'], ['내용', '내용', 'wrap'], ['다음 할 일', '다음 할 일', 'wrap'], ['담당 영업', '담당']], '활동 기록이 없어요')) +
+        sec('회의록 ' + N.length + '건', ['회의록', '회의록'], tbl('회의록', N.sort(by('날짜', true)), [['날짜', '날짜', 'nw'], ['제목', '제목', 'wrap'], ['참석자', '참석자', 'wrap'], ['후속 조치', '후속 조치', 'wrap']], '회의록이 없어요')) +
         '</div></div>'
       d.innerHTML = h
       var refresh = function () { showCustomer(name); if (CTABS.indexOf(view) >= 0) showTab(view) }
