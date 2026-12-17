@@ -222,11 +222,11 @@
       '<button id="changeSheet">다른 시트 쓰기</button><button id="logout">로그아웃</button></div></header>' +
       '<main id="main"></main>' +
       '<footer id="composer"' + (view === 'chat' ? '' : ' hidden') + '>' +
-      '<button class="icon" id="mic" title="회의 녹음 파일 올리기">📎</button>' +
+      '<button class="icon" id="mic" title="파일 올리기 — 회의 녹음 · 회의록 문서 · 실적 엑셀">📎</button>' +
       '<button class="icon" id="talk" title="말로 묻기 — 누르고 말한 뒤 다시 누르면 글자로 들어가요" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
       '<textarea id="q" rows="1" placeholder="무엇이든 물어보세요"></textarea>' +
       '<button class="primary" id="send">보내기</button>' +
-      '<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm" hidden></footer>'
+      '<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.xlsx,.xls,.xlsm,.csv,.txt,.md,.docx,.hwpx,.pdf" hidden></footer>'
     $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.getAttribute('data-v')) }
     $('#menuBtn').onclick = function () { $('#menu').hidden = !$('#menu').hidden }
     $('#logout').onclick = signOut
@@ -278,7 +278,7 @@
   function status(r) {
     var s = String(r['상태'] || '')
     if (s === '완료' || s === '오류') return ''
-    if (s === '받아쓰는 중') return '녹음을 받아쓰는 중…'
+    if (s === '받아쓰는 중') return fileKind(r['질문']) === 'audio' ? '녹음을 받아쓰는 중…' : '파일을 읽는 중…'
     if (s === '처리 중') return '답을 만드는 중…'
     return '접수 대기 중…'
   }
@@ -293,13 +293,13 @@
     if (!chatRows.length) {
       main.innerHTML = '<div class="empty"><p>질문을 적으면 시트의 「질문」 탭에 올라가고, 몇 초 뒤 영업 비서가 답을 답니다.</p>' +
         ['이번 달 챙길 일 알려줘', '한결정밀 어떻게 돼 가?', '담당자별 영업 현황', '오늘 새빛에너지 방문했어 — 견적 요청 받음'].map(function (x) { return '<button class="chip">' + esc(x) + '</button>' }).join('') +
-        '<p class="hint">마이크 단추를 누르고 말하면 질문이 글자로 들어가요. 📎 단추로 고객 회의 녹음을 올리면 받아써서 고객 · 이슈 · 영업기회를 알아서 등록합니다.</p></div>'
+        '<p class="hint">마이크 단추를 누르고 말하면 질문이 글자로 들어가요. 📎 단추로 회의 녹음 · 회의록 문서를 올리면 고객 · 이슈 · 영업기회 · 일정을 알아서 등록하고, 실적 엑셀을 올리면 시트와 비교해 넣어 드려요.</p></div>'
       Array.prototype.forEach.call(main.querySelectorAll('.chip'), function (b) { b.onclick = function () { $('#q').value = b.textContent; $('#q').focus() } })
       return
     }
     main.innerHTML = chatRows.map(function (r) {
       var mine = r['질문자'] === auth.me.name
-      var att = r['첨부'] ? '<a class="att" href="' + esc(r['첨부']) + '" target="_blank" rel="noopener">🎙 회의 녹음</a>' : ''
+      var att = r['첨부'] ? '<a class="att" href="' + esc(r['첨부']) + '" target="_blank" rel="noopener">' + KIND[fileKind(r['질문'])].icon + ' ' + KIND[fileKind(r['질문'])].label + '</a>' : ''
       var st = status(r)
       var ans = st ? '<div class="bubble a pending"><span class="dot"></span>' + st + '</div>'
         : '<div class="bubble a' + (r['상태'] === '오류' ? ' error' : '') + '">' + fmtAnswer(r['답변']) +
@@ -355,14 +355,33 @@
     append('질문', row).then(function () { refreshChat() }, function (e) { if (e.message !== 'auth') toast('보내지 못했어요 — ' + e.message) })
   }
 
-  // ---------- 회의 녹음 올리기(드라이브 → 질문 탭 한 줄) ----------
+  // ---------- 파일 올리기(드라이브 → 질문 탭 한 줄) — 회의 녹음 · 회의록 문서 · 실적 엑셀 ----------
+  // 질문 칸 맨 앞 「[엑셀]」 · 「[문서]」 로 종류를 남긴다(채팅 표시용 — 에이전트는 파일 확장자로 다시 가린다).
+  var KIND = {
+    audio: { icon: '🎙', label: '회의 녹음', tag: '', title: '회의 녹음 올리기', ph: '메모(선택) — 예: 미르화학 첫 미팅',
+      hint: '드라이브 「영업 회의록」 폴더에 올리면, 영업 비서가 받아써서 고객 · 이슈 · 영업기회 · 활동 · 일정을 등록하고 회의록을 만듭니다. 고객 보기에서 모두 볼 수 있어요.' },
+    doc: { icon: '📄', label: '회의록 문서', tag: '[문서] ', title: '회의록 문서 올리기', ph: '메모(선택) — 예: 미르화학 12/17 미팅',
+      hint: '글로 쓴 회의록(txt · docx · hwpx · pdf)을 읽고 「회의록」 탭에 남긴 뒤, 그 고객의 이슈 · 영업기회 · 활동 · 일정을 등록합니다. 고객 보기에서 모두 볼 수 있어요.' },
+    excel: { icon: '📊', label: '엑셀', tag: '[엑셀] ', title: '실적 엑셀 올리기', ph: '메모(선택) — 예: 12월 실적',
+      hint: '회사 「YYYY년 실적(예정포함)」 엑셀을 「실적」 · 「손익」 탭과 비교해 새 건 · 바뀐 건을 먼저 보여 드려요. 답을 보고 「넣어줘」라고 하면 넣습니다.' }
+  }
+  function fileKind(name) {
+    var t = String(name || '')
+    if (/^\[엑셀\]/.test(t)) return 'excel'
+    if (/^\[문서\]/.test(t)) return 'doc'
+    var m = /\.(\w+)$/.exec(t.toLowerCase().trim())
+    if (m && /^(xlsx|xls|xlsm|csv)$/.test(m[1])) return 'excel'
+    if (m && /^(txt|md|docx|hwpx|pdf)$/.test(m[1])) return 'doc'
+    return 'audio'
+  }
   function confirmUpload(file) {
-    var mb = (file.size / 1048576).toFixed(1)
+    var mb = (file.size / 1048576).toFixed(1), K = KIND[fileKind(file.name)]
+    if (/\.hwp$/i.test(file.name)) { toast('한글 .hwp 는 읽지 못해요 — 한글에서 hwpx 나 PDF 로 저장해 올려 주세요.'); return }
     var d = document.createElement('div')
     d.className = 'sheet'
-    d.innerHTML = '<div class="card"><h3>회의 녹음 올리기</h3><p class="file">🎙 ' + esc(file.name) + ' · ' + mb + 'MB</p>' +
-      '<input id="memo" placeholder="메모(선택) — 예: 미르화학 첫 미팅">' +
-      '<p class="hint">드라이브 「영업 회의록」 폴더에 올리면, 영업 비서가 받아써서 고객 · 이슈 · 영업기회 · 활동을 등록하고 회의록 문서를 만듭니다.</p>' +
+    d.innerHTML = '<div class="card"><h3>' + K.title + '</h3><p class="file">' + K.icon + ' ' + esc(file.name) + ' · ' + mb + 'MB</p>' +
+      '<input id="memo" placeholder="' + K.ph + '">' +
+      '<p class="hint">' + K.hint + '</p>' +
       '<div class="row"><button id="cancelUp">취소</button><button class="primary" id="doUp">올리기</button></div><div class="bar" hidden><i></i></div></div>'
     document.body.appendChild(d)
     $('#cancelUp', d).onclick = function () { d.remove() }
@@ -372,8 +391,8 @@
       folderId().then(function (fid) {
         return upload(file, fid, function (p) { $('.bar i', d).style.width = Math.round(p * 100) + '%' })
       }).then(function (f) {
-        return append('질문', [nowKst(), auth.me.name, memo || ('회의 녹음 · ' + file.name), '', '', '', auth.me.email, 'https://drive.google.com/file/d/' + f.id + '/view'])
-      }).then(function () { d.remove(); toast('올렸어요 — 받아쓰기가 끝나면 답이 달립니다.'); refreshChat() },
+        return append('질문', [nowKst(), auth.me.name, K.tag + (memo ? memo + ' · ' : '') + (K.tag ? file.name : (memo ? '' : '회의 녹음 · ' + file.name)), '', '', '', auth.me.email, 'https://drive.google.com/file/d/' + f.id + '/view'])
+      }).then(function () { d.remove(); toast(K.tag ? '올렸어요 — 읽고 나면 답이 달립니다.' : '올렸어요 — 받아쓰기가 끝나면 답이 달립니다.'); refreshChat() },
         function (e) { d.remove(); if (e.message !== 'auth') toast('올리지 못했어요 — ' + e.message) })
     }
   }
@@ -385,7 +404,7 @@
     })
   }
   function upload(file, folder, onProgress) {
-    var CH = 8 * 1024 * 1024, size = file.size, type = file.type || 'audio/mp4'
+    var CH = 8 * 1024 * 1024, size = file.size, type = file.type || (fileKind(file.name) === 'excel' ? 'application/vnd.ms-excel' : fileKind(file.name) === 'doc' ? 'application/octet-stream' : 'audio/mp4')
     var name = nowKst().replace(/[: ]/g, '').replace(/-/g, '') + ' ' + file.name
     return fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name', {
       method: 'POST', headers: { Authorization: 'Bearer ' + auth.access_token, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type, 'X-Upload-Content-Length': String(size) },
@@ -529,7 +548,7 @@
       if (tab === '수금') {
         var months = {}; rows.forEach(function (r) { var m = String(r['청구 예정일']).slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) months[m] = 1 })
         var ms = Object.keys(months).sort(); var cur = months[thisMonth()] ? thisMonth() : (ms[ms.length - 1] || '')
-        extra = '<div class="filters"><span class="seg small" id="billMode"><button data-m="list"' + (billMode === 'list' ? ' class="on"' : '') + '>목록</button><button data-m="cal"' + (billMode === 'cal' ? ' class="on"' : '') + '>발행 달력</button></span><select id="month"><option value="">전체 기간</option>' + ms.map(function (m) { return '<option' + (m === cur ? ' selected' : '') + '>' + m + '</option>' }).join('') + '</select>' +
+        extra = '<div class="filters"><span class="seg small" id="billMode"><button data-m="cal"' + (billMode === 'cal' ? ' class="on"' : '') + '>발행 달력</button><button data-m="list"' + (billMode === 'list' ? ' class="on"' : '') + '>목록</button></span><select id="month"><option value="">전체 기간</option>' + ms.map(function (m) { return '<option' + (m === cur ? ' selected' : '') + '>' + m + '</option>' }).join('') + '</select>' +
           '<label><input type="checkbox" id="undone"> 발행 전만</label></div>'
       }
       if (tab === '영업기회') {
@@ -554,6 +573,7 @@
       var top = tab === '회의록' ? '<p class="hint">회의 녹음을 채팅의 📎 단추로 올리면 영업 비서가 받아써서 이 탭에 회의록을 남기고, 고객 · 이슈 · 영업기회도 등록합니다. 녹음 없이 적을 때는 「＋ 회의록 등록」.</p>' : ''
       main.innerHTML = top + '<div class="list"><div class="tools"><input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra +
         (tab === '영업기회' || tab === '고객' ? '<button id="bulk" class="addbtn">엑셀 일괄 등록</button>' : '') +
+        (XOUT[tab] ? '<button id="xlsOut" class="addbtn" title="지금 필터로 보이는 줄을 엑셀 파일로">⬇ 엑셀 받기</button>' : '') +
         (FORM[tab] ? '<button class="primary addbtn" id="addRow">＋ ' + esc(ADDLABEL[tab] || '새로 입력') + '</button>' : '') + '</div><div id="sum"></div><div id="cards"></div></div>'
       var saved = FST[tab] && FST[tab].v, pendSub = saved && saved.sub
       if (saved) Array.prototype.forEach.call(main.querySelectorAll(KEEP), function (el) {
@@ -562,6 +582,7 @@
         else if (el.tagName !== 'SELECT' || Array.prototype.some.call(el.options, function (o) { return o.value === saved[el.id] })) el.value = saved[el.id]
       })
       curTab = tab
+      var shown = rows
       var draw = function () {
         var f = $('#find').value.replace(/\s+/g, '').toLowerCase()
         var xs = rows.filter(function (r) { return !f || t.head.some(function (h) { return String(r[h] || '').replace(/\s+/g, '').toLowerCase().indexOf(f) >= 0 }) })
@@ -604,6 +625,7 @@
           else if (ms === '해지(이전 계약)') xs = xs.filter(function (r) { return MORDER.slice(0, 5).indexOf(mstat(r)) < 0 })
           else if (ms) xs = xs.filter(function (r) { return mstat(r) === ms })
         }
+        shown = xs
         var sum = xs.length + '건'
         if (tab === '영업기회') {
           var op = xs.filter(function (r) { return OPEN.indexOf(r['단계']) >= 0 })
@@ -652,8 +674,21 @@
       var preset = function (d) { return tab === '일정' ? { '캘린더': calKind === 'CS' ? 'CS' : '영업', '날짜': d || today() } : null }
       if ($('#addRow')) $('#addRow').onclick = function () { openForm(tab, t.head, null, preset()) }
       if ($('#bulk')) $('#bulk').onclick = function () { bulkImport(tab, t.head, t.rows) }
+      if ($('#xlsOut')) $('#xlsOut').onclick = function () {
+        var lab = Array.prototype.map.call(main.querySelectorAll('.tools select'), function (el) { return el.value && !el.disabled ? el.options[el.selectedIndex].text.replace(/\s*\(.*\)$/, '') : '' }).filter(Boolean)
+        var q = $('#find').value.trim(); if (q) lab.push('찾기 ' + q)
+        var b = $('#xlsOut'); b.disabled = true
+        loadXlsx().then(function (X) {
+          var aoa = exportAoa(tab, t.head, shown), ws = X.utils.aoa_to_sheet(aoa), wb = X.utils.book_new()
+          ws['!cols'] = aoa[0].map(function (h, j) { var w = Math.max.apply(null, aoa.slice(0, 200).map(function (r) { return String(r[j] == null ? '' : r[j]).length })); return { wch: Math.min(40, Math.max(6, w + 2)) } })
+          ws['!autofilter'] = { ref: ws['!ref'] }
+          X.utils.book_append_sheet(wb, ws, XOUT[tab])
+          X.writeFile(wb, (XOUT[tab] + (lab.length ? ' - ' + lab.join(' · ') : ' - 전체') + ' ' + today() + '.xlsx').replace(/[\\/:*?"<>|]/g, '_'))
+          toast(shown.length + '줄을 엑셀로 받았어요.')
+        }, function (e) { toast(e.message) }).then(function () { b.disabled = false })
+      }
       if (tab === '일정') {
-        $('#cal').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; calKind = b.getAttribute('data-k'); localStorage.setItem('sa.calKind', calKind)
+        $('#cal').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; calKind = b.getAttribute('data-k'); localStorage.setItem('sa.calKind2', calKind)
           Array.prototype.forEach.call($('#cal').children, function (x) { x.classList.toggle('on', x === b) }); draw() }
         $('#calMode').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; calMode = b.getAttribute('data-m'); localStorage.setItem('sa.calMode2', calMode)
           Array.prototype.forEach.call($('#calMode').children, function (x) { x.classList.toggle('on', x === b) }); draw() }
@@ -662,7 +697,7 @@
         Array.prototype.forEach.call($('#mMode').children, function (x) { x.classList.toggle('on', x === b) }); draw() }
       if (tab === '유지보수') $('#cards').addEventListener('input', function (e) { if (e.target.id === 'fcRate') { fcRate = Number(e.target.value) || 0; localStorage.setItem('sa.fcRate', fcRate); var y = fcYear; $('#cards').innerHTML = fcView(rows, fcB); fcYear = y; var r = $('#fcRate'); r.focus(); r.setSelectionRange(r.value.length, r.value.length) } })
       if (tab === '유지보수') $('#cards').addEventListener('click', function (e) { var y = e.target.closest('[data-fy]'); if (y) { fcYear = y.getAttribute('data-fy'); $('#cards').innerHTML = fcView(rows, fcB) } })
-      if (tab === '수금') $('#billMode').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; billMode = b.getAttribute('data-m'); localStorage.setItem('sa.billMode', billMode)
+      if (tab === '수금') $('#billMode').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; billMode = b.getAttribute('data-m'); localStorage.setItem('sa.billMode2', billMode)
         Array.prototype.forEach.call($('#billMode').children, function (x) { x.classList.toggle('on', x === b) }); draw() }
       $('#cards').onclick = function (e) {
         var nav = e.target.closest('[data-mon]'); if (nav) { calMonth = nav.getAttribute('data-mon'); draw(); return }
@@ -679,7 +714,7 @@
     }, function (e) { if (e.message !== 'auth' && e.message !== 'access') $('#main').innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
   }
   // 일정 달력 — 한 달 칸(월요일 시작), 칸을 누르면 그날로 새 일정, 일정을 누르면 고치기
-  var calKind = localStorage.getItem('sa.calKind') || '영업', calMode = localStorage.getItem('sa.calMode2') || 'month', calMonth = ''  // 달력 먼저(v23)
+  var calKind = localStorage.getItem('sa.calKind2') || '영업', calMode = localStorage.getItem('sa.calMode2') || 'month', calMonth = ''  // 달력 먼저(v23)
   function monthGrid(xs) {
     var ym = calMonth || thisMonth(), y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7))
     var first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7
@@ -700,7 +735,7 @@
     return h + '</div>'
   }
   // ---------- 계산서 발행 달력 — 발행 전 계산서를 날짜마다, 날짜를 누르면 경영팀에 보낼 「발행 요청」 문안 ----------
-  var billMode = localStorage.getItem('sa.billMode') || 'list'
+  var billMode = localStorage.getItem('sa.billMode2') || 'cal'  // 달력 먼저(v25)
   var mMode = localStorage.getItem('sa.mMode') || 'list', fcRate = Number(localStorage.getItem('sa.fcRate')) || 12, fcYear = '', fcB
   function billTodo(r) { return r['상태'] === '발행 전' || r['상태'] === '청구 전' }
   function billSum(xs) {
@@ -995,6 +1030,19 @@
     return { add: add, upd: upd }
   }
   var XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'
+  // ---------- 엑셀 받기 — 지금 필터로 보이는 줄(고객 · 유지보수 · 계약 · 영업기회 · 계산서 목록) ----------
+  var XOUT = { '고객': '고객', '유지보수': '유지보수', '계약': '계약', '영업기회': '영업기회', '수금': '계산서', '지원이력': 'CS 지원' }
+  function exportAoa(tab, head, xs) {
+    var hs = head.slice(), extra = tab === '고객' ? '유지보수 상태' : tab === '유지보수' ? '상태(앱 계산)' : ''
+    var out = [extra ? hs.concat([extra]) : hs]
+    xs.forEach(function (r) {
+      var line = hs.map(function (h) { var v = r[h]; return v == null ? '' : v })
+      if (tab === '고객') line.push(r._m ? mlabel(r._m) : '')
+      else if (tab === '유지보수') line.push(r._s ? mlabel(r._s) : String(r['상태'] || ''))
+      out.push(line)
+    })
+    return out
+  }
   function loadXlsx() {
     if (window.XLSX) return Promise.resolve(window.XLSX)
     return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = XLSX_URL; s.onload = function () { ok(window.XLSX) }; s.onerror = function () { no(new Error('엑셀 읽기 도구를 불러오지 못했어요(인터넷 확인)')) }; document.head.appendChild(s) })
@@ -2018,6 +2066,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
