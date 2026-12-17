@@ -229,10 +229,23 @@
     header .top { padding-left: 16px; padding-right: 12px }
     header .top { gap: 8px } header .top .icon { padding: 4px 5px; font-size: 17px } header .top .icon.av { width: 30px; height: 30px; padding: 0; font-size: 13px; margin-left: 0 }
   }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; margin-left: 4px; white-space: nowrap; vertical-align: 1px }
+  .tag.fwd { background: #eef3ff; color: #2f5bd8 } .tag.rev { background: #fff1e6; color: #c25a00 } .tag.site { background: #eaf8f1; color: #11845b } .tag.plan { background: #f3efff; color: #6941c6 }
+  .infobox { border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-size: 13px; line-height: 1.55 } .infobox > b { display: block; margin-bottom: 4px } .infobox.site { background: #eaf8f1 } .infobox.rev { background: #fff6ee }
+  #talk.on { background: #e5484d; color: #fff; border-radius: 50%; animation: talkp 1.2s ease-in-out infinite } @keyframes talkp { 0%,100% { box-shadow: 0 0 0 0 rgba(229,72,77,.45) } 50% { box-shadow: 0 0 0 8px rgba(229,72,77,0) } }
+  /* 현황 통계(v19) */
+  #dMode { flex: 1 1 100% } @media (min-width: 760px) { .tools #dMode { flex: 0 1 720px } .stat .kpi { grid-template-columns: repeat(4, 1fr) } }
+  .stat .fchead { display: flex; justify-content: flex-end; margin: 0 2px 6px } .stat .chk { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; cursor: pointer }
+  .stat .kpi b small.up, .stat td small.up { color: #17a673 } .stat .kpi b small.dn, .stat td small.dn { color: #e5484d } .stat .kpi .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px }
+  .chartbox { background: #fff; border: 1px solid var(--line); border-radius: var(--r, 12px); padding: 10px 12px 4px; box-shadow: var(--sh-1, none) } .chscroll { overflow-x: auto }
+  .chart { width: 100%; min-width: 560px; height: auto; display: block } .chart .ax { font-size: 10.5px; fill: #8a8fa3 } .chart .gl { stroke: #eef0f5 } .chart .zl { stroke: #c9cdd8 }
+  .chart rect:hover { opacity: .8 } .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 4px } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px }
+  .tw { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: var(--r, 12px) } .tw .tbl { margin: 0; border: 0 } .tbl.num td, .tbl.num th { text-align: right; white-space: nowrap } .tbl.num td:first-child, .tbl.num th:first-child { text-align: left; position: sticky; left: 0; background: #fff }
+  .tbl.num td small { margin-left: 4px; font-size: 11px; color: var(--muted) } .tbl td.neg { color: #e5484d }
 </style>
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
