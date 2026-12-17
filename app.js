@@ -1638,8 +1638,9 @@
       h += '<div class="kpi">' +
         '<div><span>' + (lc.y || '') + ' 유지보수 고객</span><b>' + (lc.mcust || 0) + '곳<small> 평균 ' + eok(lc.mavg) + '</small></b></div>' +
         '<div><span>전년 고객 유지율</span><b>' + (lc.keepRate == null ? '–' : lc.keepRate + '%') + '<small>' + (lc.lost != null ? ' 이탈 ' + lc.lost + ' · 새로 ' + lc.gain : '') + '</small></b></div>' +
-        '<div><span>제품 · 서비스 구매 고객</span><b>' + (lc.buyers || 0) + '곳<small> 신규 ' + (lc.fresh || 0) + '</small></b></div>' +
-        '<div><span>계약 건수</span><b>' + ((lc.n || {})['제품'] || 0) + '<small> 제품 · 서비스 ' + ((lc.n || {})['서비스'] || 0) + '</small></b></div></div>'
+        '<div><span>' + (lc.y || '') + ' 제품 · 서비스 구매 고객</span><b>' + (lc.buyers || 0) + '곳<small> 그중 신규 ' + (lc.fresh || 0) + '곳</small></b></div>' +
+        '<div><span>' + (lc.y || '') + ' 제품 · 서비스 계약</span><b>' + (((lc.n || {})['제품'] || 0) + ((lc.n || {})['서비스'] || 0)) + '건<small> 제품 ' + ((lc.n || {})['제품'] || 0) + ' · 서비스 ' + ((lc.n || {})['서비스'] || 0) + '</small></b></div></div>' +
+        '<p class="hint">구매 고객은 곳 수, 계약은 건수예요 — 한 고객이 제품과 서비스를 함께 사거나 여러 건 계약하면 건수가 곳 수보다 많아요. 유지보수 계약은 건수에 넣지 않아요.</p>'
       h += '<h4>유지보수 고객 수 · 유지율</h4>' + svgBars(cs.map(function (o) { return o.y }), [{ name: '유지보수 고객(곳)', color: DCOL['유지보수'], vals: cs.map(function (o) { return o.mcust }) }, { name: '신규 구매 고객(곳)', color: DCOL['제품'], vals: cs.map(function (o) { return o.fresh }) }], false, null, '곳')
       h += '<h4>연도별 고객 · 건수</h4><div class="tw"><table class="tbl num"><tr><th>연도</th><th>제품 건</th><th>서비스 건</th><th>구매 고객</th><th>신규 고객</th><th>유지보수 고객</th><th>유지보수 인식</th><th>고객당 평균</th><th>전년 유지율</th><th>이탈</th><th>새로</th></tr>' +
         cs.slice().reverse().map(function (o) { return '<tr><td>' + o.y + '</td><td>' + o.n['제품'] + '</td><td>' + o.n['서비스'] + '</td><td>' + o.buyers + '</td><td>' + o.fresh + '</td><td>' + o.mcust + '</td><td>' + money(o.mamt) + '</td><td>' + money(o.mavg) + '</td><td>' + (o.keepRate == null ? '–' : o.keepRate + '%') + '</td><td>' + (o.lost == null ? '–' : o.lost) + '</td><td>' + (o.gain == null ? '–' : o.gain) + '</td></tr>' }).join('') + '</table></div>'
@@ -1962,8 +1963,17 @@
       $('#dFrom').onchange = function () { PREF.dFrom = Number(this.value) || 2010; savePref() }
     }, function (e) { if (e.message !== 'auth' && e.message !== 'access') $('#main').innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
   }
+  // 고객 나눔 한 줄 — 전체 고객 = 계약 중 + 기간 만료 + 무상 + 미계약 + 유지보수 기록 없음(대시보드 탭 핵심 숫자에서)
+  function custSplit(kp) {
+    var v = function (pre) { var r = (kp || []).filter(function (x) { return String(x[0]).indexOf(pre) === 0 })[0]; return r ? Number(String(r[1]).replace(/[^\d.-]/g, '')) || 0 : null }
+    var all = v('전체 고객'), parts = [['계약 중', v('유지보수 계약 중')], ['기간 만료', v('기간 만료')], ['무상', v('무상 유지보수')], ['미계약', v('유지보수 미계약')], ['유지보수 기록 없음', v('유지보수 기록 없음')]]
+    if (all == null || parts.some(function (p) { return p[1] == null })) return ''
+    var sum = parts.reduce(function (a, p) { return a + p[1] }, 0)
+    return '<p class="hint">전체 고객 ' + all + '곳 = ' + parts.map(function (p) { return p[0] + ' ' + p[1] }).join(' + ') + (sum === all ? '' : ' (합 ' + sum + ' — 맞지 않음, 확인 필요)') +
+      '. 「유지보수 중」(갱신 챙길 곳) = 계약 중 + 기간 만료. 미계약 = 제품은 샀지만 유지보수 계약이 없는 곳, 기록 없음 = 영업 중(영업기회만)이거나 유지보수 줄이 아직 없는 곳.</p>'
+  }
   function showSummary() {
-    var R = ['A3:B3', 'A6:C14', 'E5:H12', 'A17:D30', 'E17:G24', 'E26:G40', 'J5:O80']
+    var R = ['A3:B3', 'A6:C16', 'E5:H12', 'A17:D30', 'E17:G24', 'E26:G40', 'J5:O80']
     api('/values:batchGet?' + R.map(function (a) { return 'ranges=' + rng('대시보드', a) }).join('&') + '&valueRenderOption=FORMATTED_VALUE').then(function (j) {
       if (view !== 'dash') return
       var V = (j.valueRanges || []).map(function (x) { return (x.values || []).filter(function (r) { return r.some(function (c) { return String(c).trim() }) }) })
@@ -1973,7 +1983,7 @@
           rows.slice(1).map(function (r, i) { return '<tr' + (foot && i === rows.length - 2 ? ' class="tot"' : '') + '>' + rows[0].map(function (_, k) { return '<td>' + esc(r[k] == null ? '' : r[k]) + '</td>' }).join('') + '</tr>' }).join('') + '</table>'
       }
       var year = (V[0][0] || [])[1] || ''
-      var html = '<div class="dash"><div class="kpi">' + V[1].map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '<small>' + esc(r[2] || '') + '</small></b></div>' }).join('') + '</div>'
+      var html = '<div class="dash"><div class="kpi">' + V[1].map(function (r) { return '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '<small>' + esc(r[2] || '') + '</small></b></div>' }).join('') + '</div>' + custSplit(V[1])
       html += table(V[2], '등급별 유지보수(유지보수 중)', true)
       html += table(V[3].map(function (r, i) { return i === 0 ? ['월', '발행 완료', '발행 전', '합계'] : r }), year + '년 월별 세금계산서', true)
       html += table(V[4], '담당 영업별')
@@ -2079,6 +2089,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { custSplit: custSplit, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
