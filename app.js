@@ -226,11 +226,11 @@
       '<button id="changeSheet">다른 시트 쓰기</button><button id="logout">로그아웃</button></div></header>' +
       '<main id="main"></main>' +
       '<footer id="composer"' + (view === 'chat' ? '' : ' hidden') + '>' +
-      '<button class="icon" id="mic" title="파일 올리기 — 회의 녹음 · 회의록 문서 · 실적 엑셀">📎</button>' +
+      '<button class="icon" id="mic" title="파일 올리기 — 회의 녹음 · 회의록 · 견적서 · 발주서 · 계약서(pdf · 사진) · 엑셀">📎</button>' +
       '<button class="icon" id="talk" title="말로 묻기 — 누르고 말한 뒤 다시 누르면 글자로 들어가요" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
       '<textarea id="q" rows="1" placeholder="무엇이든 물어보세요"></textarea>' +
       '<button class="primary" id="send">보내기</button>' +
-      '<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.xlsx,.xls,.xlsm,.csv,.txt,.md,.docx,.hwpx,.pdf" hidden></footer>'
+      '<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.xlsx,.xls,.xlsm,.csv,.txt,.md,.docx,.hwpx,.pdf,image/*,.jpg,.jpeg,.png,.webp" hidden></footer>'
     $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.getAttribute('data-v')) }
     $('#menuBtn').onclick = function () { $('#menu').hidden = !$('#menu').hidden }
     $('#logout').onclick = signOut
@@ -297,7 +297,7 @@
     if (!chatRows.length) {
       main.innerHTML = '<div class="empty"><p>질문을 적으면 시트의 「질문」 탭에 올라가고, 몇 초 뒤 영업 비서가 답을 답니다.</p>' +
         ['이번 달 챙길 일 알려줘', '한결정밀 어떻게 돼 가?', '담당자별 영업 현황', '오늘 새빛에너지 방문했어 — 견적 요청 받음'].map(function (x) { return '<button class="chip">' + esc(x) + '</button>' }).join('') +
-        '<p class="hint">마이크 단추를 누르고 말하면 질문이 글자로 들어가요. 📎 단추로 회의 녹음 · 회의록 문서를 올리면 고객 · 이슈 · 영업기회 · 일정을 알아서 등록하고, 실적 엑셀을 올리면 시트와 비교해 넣어 드려요.</p></div>'
+        '<p class="hint">마이크 단추를 누르고 말하면 질문이 글자로 들어가요. 📎 단추로 회의 녹음 · 회의록을 올리면 고객 · 이슈 · 영업기회 · 일정을, 견적서 · 발주서 · 계약서(pdf · 사진)를 올리면 고객 · 계약을 알아서 등록하고, 실적 엑셀을 올리면 시트와 비교해 넣어 드려요.</p></div>'
       Array.prototype.forEach.call(main.querySelectorAll('.chip'), function (b) { b.onclick = function () { $('#q').value = b.textContent; $('#q').focus() } })
       return
     }
@@ -364,10 +364,10 @@
   var KIND = {
     audio: { icon: '🎙', label: '회의 녹음', tag: '', title: '회의 녹음 올리기', ph: '메모(선택) — 예: 미르화학 첫 미팅',
       hint: '드라이브 「영업 회의록」 폴더에 올리면, 영업 비서가 받아써서 고객 · 이슈 · 영업기회 · 활동 · 일정을 등록하고 회의록을 만듭니다. 고객 보기에서 모두 볼 수 있어요.' },
-    doc: { icon: '📄', label: '회의록 문서', tag: '[문서] ', title: '회의록 문서 올리기', ph: '메모(선택) — 예: 미르화학 12/17 미팅',
-      hint: '글로 쓴 회의록(txt · docx · hwpx · pdf)을 읽고 「회의록」 탭에 남긴 뒤, 그 고객의 이슈 · 영업기회 · 활동 · 일정을 등록합니다. 고객 보기에서 모두 볼 수 있어요.' },
-    excel: { icon: '📊', label: '엑셀', tag: '[엑셀] ', title: '실적 엑셀 올리기', ph: '메모(선택) — 예: 12월 실적',
-      hint: '회사 「YYYY년 실적(예정포함)」 엑셀을 「실적」 · 「손익」 탭과 비교해 새 건 · 바뀐 건을 먼저 보여 드려요. 답을 보고 「넣어줘」라고 하면 넣습니다.' }
+    doc: { icon: '📄', label: '문서', tag: '[문서] ', title: '문서 · 사진 올리기', ph: '메모(선택) — 예: 미르화학 발주서, 고객 등록해 줘',
+      hint: '회의록이면 「회의록」 탭에 남기고 이슈 · 영업기회 · 활동 · 일정을 등록해요. 견적서 · 발주서 · 계약서 · 사업자등록증 · 명함(pdf · 사진 · docx · hwpx)이면 읽어서 고객 · 영업기회 · 계약 · 유지보수에 등록해요 — 없는 고객은 새로 만들고, 이미 있으면 빈 칸만 채워요.' },
+    excel: { icon: '📊', label: '엑셀', tag: '[엑셀] ', title: '엑셀 올리기', ph: '메모(선택) — 예: 12월 실적 / 미르화학 견적서',
+      hint: '회사 「YYYY년 실적(예정포함)」 엑셀이면 「실적」 · 「손익」 탭과 비교해 먼저 보여 드리고 「넣어줘」 하면 넣어요. 엑셀 견적서 · 발주서면 읽어서 고객 · 영업기회 · 계약에 등록해요.' }
   }
   function fileKind(name) {
     var t = String(name || '')
@@ -375,7 +375,7 @@
     if (/^\[문서\]/.test(t)) return 'doc'
     var m = /\.(\w+)$/.exec(t.toLowerCase().trim())
     if (m && /^(xlsx|xls|xlsm|csv)$/.test(m[1])) return 'excel'
-    if (m && /^(txt|md|docx|hwpx|pdf)$/.test(m[1])) return 'doc'
+    if (m && /^(txt|md|docx|hwpx|pdf|jpg|jpeg|png|webp|gif|heic)$/.test(m[1])) return 'doc'
     return 'audio'
   }
   function confirmUpload(file) {
