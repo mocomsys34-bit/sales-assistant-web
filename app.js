@@ -570,6 +570,13 @@
     var v = {}; Array.prototype.forEach.call(m.querySelectorAll(KEEP), function (el) { if (el.id) v[el.id] = el.type === 'checkbox' ? el.checked : el.value })
     FST[tab] = { v: v, doc: (document.scrollingElement || document.body).scrollTop, main: m.scrollTop, cards: ($('#cards') || {}).scrollTop || 0 }
   }
+  // 유지보수 줄의 담당 영업 — 유지보수 탭엔 칸이 없어 「고객」 탭 담당 영업을 고객명(공백 · (주) 무시)으로 붙인다
+  function maintOwners(ms, cs) {
+    var nk = function (x) { return String(x || '').replace(/\(주\)|㈜|주식회사|\s+/g, '') }, own = {}
+    ;(cs || []).forEach(function (c) { var o = String(c['담당 영업'] || '').trim(); if (o && c['고객명']) own[nk(c['고객명'])] = o })
+    ms.forEach(function (r) { r._own = own[nk(r['고객명'])] || '' })
+    return ms
+  }
   function showTab(tab) {
     keepState(tab)
     var same = curTab === tab
@@ -580,7 +587,7 @@
         markM(d['유지보수'].rows).forEach(function (r) { var k = r['고객명'], s = r._s; if (!best[k] || MRANK.indexOf(s) < MRANK.indexOf(best[k])) best[k] = s })
         var buy = buyers(d['계약'].rows, d['유지보수'].rows)
         t.rows.forEach(function (r) { r._m = best[r['고객명']] || (buy[r['고객명']] ? '납품 중' : '구매 전') }); return t })
-      : tab === '유지보수' ? readTab(tab).then(function (t) { markM(t.rows); return t })
+      : tab === '유지보수' ? readMany(['유지보수', '고객']).then(function (d) { var t = d['유지보수']; markM(t.rows); maintOwners(t.rows, d['고객'].rows); return t }, function () { return readTab(tab).then(function (t) { markM(t.rows); return t }) })
       : tab === '계약' ? readMany(['계약', '유지보수']).then(function (d) { var t = d['계약']; markDlv(t.rows, markM(d['유지보수'].rows)); return t })
       : (tab === '일정' || tab === '수금') ? readMany([tab, '공휴일']).then(function (d) { setHols(d['공휴일'].rows); return d[tab] }, function () { return readTab(tab) })
       : readTab(tab)
@@ -625,6 +632,8 @@
         extra += '<select id="ind"><option value="">업종 전체</option>' + inds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + cnt[k] + ')</option>' }).join('') + '</select><select id="sub" disabled><option value="">세부 업종 전체</option></select>'
       }
       if (tab === '유지보수') extra += '<div class="filters"><span class="seg small" id="mMode"><button data-m="list"' + (mMode === 'list' ? ' class="on"' : '') + '>목록</button><button data-m="fc"' + (mMode === 'fc' ? ' class="on"' : '') + '>연도별 예상 금액</button></span></div>'
+      if (tab === '유지보수') { var oc = {}; rows.forEach(function (r) { var k = r._own || '담당 없음'; oc[k] = (oc[k] || 0) + 1 })
+        extra += '<div class="filters"><select id="mown"><option value="">담당 영업 전체</option>' + Object.keys(oc).sort(function (a, b) { return a === '담당 없음' ? 1 : b === '담당 없음' ? -1 : a < b ? -1 : 1 }).map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + oc[k] + ')</option>' }).join('') + '</select></div>' }
       if (tab === '유지보수' || tab === '고객') extra += '<div class="filters"><select id="mst"><option value="">' + (tab === '고객' ? '고객 전체(구매 전 빼고)' : '전체') + '</option>' +
         MORDER.filter(function (s) { return tab !== '고객' || s !== '해지(이전 계약)' }).map(function (s) { return '<option value="' + esc(s) + '">' + (tab === '고객' ? '유지보수 · ' : '') + esc(mlabel(s)) + (s === '만료 임박' ? ' (60일 안에 끝남)' : s === '기간 만료' ? ' (끝났는데 갱신 안 됨)' : '') + '</option>' }).join('') + (tab === '고객' ? '<option value="구매 전">구매 전 — 영업기회만 (아직 고객 아님)</option><option value="_all">모두(구매 전 포함)</option>' : '') + '</select></div>'
       extra = extra.replace(/<select\b[\s\S]*?<\/select>/g, function (s) { return '<span class="selw">' + s + '</span>' })
@@ -651,7 +660,7 @@
           if (calMode === 'month') { $('#sum').innerHTML = ''; $('#cards').innerHTML = monthGrid(xs); return }
           if (!$('#past').checked) xs = xs.filter(function (r) { return String(r['날짜']) >= today() })
         }
-        if (tab === '유지보수' && mMode === 'fc') { $('#sum').innerHTML = ''; if (fcB === undefined) { $('#cards').innerHTML = '<p class="muted">불러오는 중…</p>'; readTab('손익').then(function (p) { fcB = fcBase(p.rows); draw() }, function () { fcB = null; draw() }); return } $('#cards').innerHTML = fcView(rows, fcB); return }
+        if (tab === '유지보수' && mMode === 'fc') { $('#sum').innerHTML = ''; if (fcB === undefined) { $('#cards').innerHTML = '<p class="muted">불러오는 중…</p>'; readTab('손익').then(function (p) { fcB = fcBase(p.rows); draw() }, function () { fcB = null; draw() }); return } var ow0 = $('#mown') && $('#mown').value; $('#cards').innerHTML = fcView(ow0 ? rows.filter(function (r) { return (r._own || '담당 없음') === ow0 }) : rows, fcB); return }
         if (tab === '수금' && billMode === 'cal') { $('#sum').innerHTML = billSum(xs); $('#cards').innerHTML = billGrid(xs); return }
         if (tab === '수금') {
           var m = $('#month').value
@@ -682,6 +691,7 @@
           if (tab === '고객' && ms !== '구매 전' && ms !== '_all') xs = xs.filter(function (r) { return r._m !== '구매 전' })
           if (ms === '해지(이전 계약)') xs = xs.filter(function (r) { return MORDER.slice(0, 5).indexOf(mstat(r)) < 0 })
           else if (ms && ms !== '_all') xs = xs.filter(function (r) { return mstat(r) === ms })
+          if (tab === '유지보수' && $('#mown') && $('#mown').value) { var ow = $('#mown').value; xs = xs.filter(function (r) { return (r._own || '담당 없음') === ow }) }
         }
         shown = xs
         var sum = xs.length + '건'
@@ -725,7 +735,7 @@
           var head = tab === '일정' ? '<i class="pdot" style="background:' + personColor(r['담당 영업'])[1] + '" title="' + esc(r['담당 영업'] || '') + '"></i>' + esc([r['시작'], r['끝']].filter(Boolean).join('–') || '종일') + ' · <b>' + esc(r['고객명'] || r['유형'] || '') + '</b>' : '<b>' + esc(r[tt[0]]) + '</b>'
           var cb = ''; if (tab !== '고객' && r['고객명']) cb = '<button class="cust" data-cust="' + esc(r['고객명']) + '" title="고객 한눈에 보기">고객 보기 ›</button>'
           return day + '<div class="rec' + (FORM[tab] ? ' edit' : '') + '" data-row="' + r._row + '"><div class="h">' + head + (badge ? '<span class="badge b-' + bc(badge) + '">' + esc(tab === '유지보수' || tab === '고객' ? mlabel(badge) : badge) + '</span>' : '') + (tab === '유지보수' ? mtags(r) : '') + cb + '</div>' +
-            '<div class="t">' + esc(r[tt[1]]) + '</div><dl>' + t.head.filter(function (h) { return h && tt.indexOf(h) < 0 && h !== '단계' && h !== '상태' && h !== '유형' && !(tab === '일정' && /^(날짜|시작|끝|고객명)$/.test(h)) && String(r[h]).trim() !== '' })
+            '<div class="t">' + esc(r[tt[1]]) + '</div><dl>' + (tab === '유지보수' && r._own ? '<dt>담당 영업</dt><dd>' + esc(r._own) + '</dd>' : '') + t.head.filter(function (h) { return h && tt.indexOf(h) < 0 && h !== '단계' && h !== '상태' && h !== '유형' && !(tab === '일정' && /^(날짜|시작|끝|고객명)$/.test(h)) && String(r[h]).trim() !== '' })
             .map(function (h) { return '<dt>' + esc(h.replace(/\(.*\)$/, '')) + '</dt><dd>' + val(h, r[h]) + '</dd>' }).join('') + '</dl></div>'
         }).join('') + (xs.length > 300 ? '<p class="muted">앞 300건만 보여요 — 찾기로 좁혀 주세요.</p>' : '') || '<p class="muted">없어요.</p>'
       }
@@ -2380,6 +2390,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
