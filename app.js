@@ -225,7 +225,7 @@
       '<a href="https://docs.google.com/spreadsheets/d/' + esc(sheetId()) + '/edit" target="_blank" rel="noopener">시트 열기</a>' +
       '<button id="changeSheet">다른 시트 쓰기</button><button id="logout">로그아웃</button></div></header>' +
       '<main id="main"></main>' +
-      '<footer id="composer"' + (view === 'chat' ? '' : ' hidden') + '>' +
+      '<footer id="composer"' + (view === 'chat' ? '' : ' hidden') + '><div id="att" hidden></div>' +
       '<button class="icon" id="mic" title="파일 올리기 — 회의 녹음 · 회의록 · 견적서 · 발주서 · 계약서(pdf · 사진) · 엑셀">📎</button>' +
       '<button class="icon" id="talk" title="말로 묻기 — 누르고 말한 뒤 다시 누르면 글자로 들어가요" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
       '<textarea id="q" rows="1" placeholder="무엇이든 물어보세요"></textarea>' +
@@ -354,6 +354,7 @@
   }
   function send() {
     var q = $('#q'), text = q.value.trim()
+    if (pending.length) return sendFiles(text)
     if (!text) return
     q.value = ''; q.style.height = 'auto'
     var row = [nowKst(), auth.me.name, text, '', '', '', auth.me.email, '']
@@ -402,42 +403,52 @@
       confirmUpload(fs)
     })
   }
-  // 올리기 창 — 파일 여러 개를 한 번에. 메모는 모두에 붙고, 파일마다 「질문」 탭 한 줄(에이전트가 하나씩 읽음)
+  // 첨부 — 📎 · 끌어다 놓기 · 붙여 넣기로 고른 파일은 바로 올리지 않고 입력창 위에 기다린다.
+  // 「보내기」를 누르면 그때 입력한 글(요청)과 함께 올라간다 — 파일마다 「질문」 탭 한 줄(글은 모든 파일에 붙음).
+  var pending = []
   function confirmUpload(files) {
     files = Array.prototype.slice.call(files.length != null ? files : [files])
     var hwp = files.filter(function (f) { return /\.hwp$/i.test(f.name) })
     if (hwp.length) toast('한글 .hwp 는 읽지 못해요 — 한글에서 hwpx 나 PDF 로 저장해 올려 주세요 (' + hwp.map(function (f) { return f.name }).join(', ') + ' 뺌)')
-    files = files.filter(function (f) { return !/\.hwp$/i.test(f.name) && f.size > 0 })
-    if (!files.length) return
-    var one = files.length === 1, K = KIND[fileKind(files[0].name)], mb = function (f) { return (f.size / 1048576).toFixed(1) + 'MB' }
-    var d = document.createElement('div')
-    d.className = 'sheet'
-    d.innerHTML = '<div class="card"><h3>' + (one ? K.title : '파일 ' + files.length + '개 올리기') + '</h3>' +
-      files.map(function (f, k) { var Kf = KIND[fileKind(f.name)]; return '<p class="file" data-k="' + k + '">' + Kf.icon + ' ' + esc(f.name) + ' · ' + mb(f) + (one ? '' : ' <span class="muted">' + Kf.label + '</span>') + '</p>' }).join('') +
-      '<input id="memo" placeholder="' + (one ? K.ph : '메모(선택, 모든 파일에) — 예: 미르화학 계약 서류, 고객 등록해 줘') + '">' +
-      '<p class="hint">' + (one ? K.hint : '파일마다 따로 읽고 각각 답이 달려요. 회의 녹음 · 회의록은 회의록으로, 견적서 · 발주서 · 계약서 · 명함은 고객 · 계약으로, 실적 엑셀은 실적과 비교해 처리해요.') + '</p>' +
-      '<div class="row"><button id="cancelUp">취소</button><button class="primary" id="doUp">올리기</button></div><div class="bar" hidden><i></i></div></div>'
-    document.body.appendChild(d)
-    $('#cancelUp', d).onclick = function () { d.remove() }
-    $('#memo', d).focus()
-    $('#memo', d).onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) $('#doUp', d).click() }
-    $('#doUp', d).onclick = function () {
-      $('#doUp', d).disabled = true; $('#cancelUp', d).disabled = true; $('.bar', d).hidden = false
-      var memo = $('#memo', d).value.trim(), done = 0, total = files.reduce(function (a, f) { return a + f.size }, 0) || 1, sent = 0
-      folderId().then(function (fid) {
-        return files.reduce(function (p, f, k) {
-          return p.then(function () {
-            var Kf = KIND[fileKind(f.name)]
-            return upload(f, fid, function (x) { $('.bar i', d).style.width = Math.round((sent + x * f.size) / total * 100) + '%' }).then(function (u) {
-              sent += f.size; done++
-              var pf = d.querySelector('[data-k="' + k + '"]'); if (pf) pf.innerHTML = '✓ ' + pf.innerHTML
-              return append('질문', [nowKst(), auth.me.name, Kf.tag + (memo ? memo + ' · ' : '') + (Kf.tag ? f.name : (memo ? '' : '회의 녹음 · ' + f.name)), '', '', '', auth.me.email, 'https://drive.google.com/file/d/' + u.id + '/view'])
-            })
+    files.filter(function (f) { return !/\.hwp$/i.test(f.name) && f.size > 0 }).forEach(function (f) {
+      if (!pending.some(function (x) { return x.name === f.name && x.size === f.size })) pending.push(f)
+    })
+    renderAtt()
+    var q = document.getElementById('q'); if (q) { if (pending.length && !q.value) q.placeholder = '이 파일로 무엇을 할까요? — 예: 고객 등록해 줘 · 실적 비교해 줘'; q.focus() }
+  }
+  function renderAtt(busyMsg) {
+    var a = document.getElementById('att'); if (!a) return
+    a.hidden = !pending.length
+    var mb = function (f) { return (f.size / 1048576).toFixed(1) + 'MB' }
+    a.innerHTML = pending.map(function (f, k) { var Kf = KIND[fileKind(f.name)]; return '<span class="attf" data-k="' + k + '">' + Kf.icon + ' ' + esc(f.name) + ' <small>' + mb(f) + '</small>' + (busyMsg ? '' : '<button class="attx" data-k="' + k + '" title="빼기">✕</button>') + '</span>' }).join('') +
+      (busyMsg ? '<div class="attbar"><i></i></div><small class="muted">' + esc(busyMsg) + '</small>' : '')
+    Array.prototype.forEach.call(a.querySelectorAll('.attx'), function (b) { b.onclick = function () { pending.splice(Number(b.getAttribute('data-k')), 1); renderAtt(); if (!pending.length) { var q = document.getElementById('q'); if (q) q.placeholder = '무엇이든 물어보세요' } } })
+  }
+  function sendFiles(text) {
+    if (sendFiles.busy) return
+    sendFiles.busy = true
+    var files = pending.slice(), q = $('#q'), sendB = $('#send'), total = files.reduce(function (a, f) { return a + f.size }, 0) || 1, sent = 0, done = 0
+    if (sendB) sendB.disabled = true
+    renderAtt('올리는 중…')
+    var bar = function (x) { var i = document.querySelector('#att .attbar i'); if (i) i.style.width = Math.round(x * 100) + '%' }
+    folderId().then(function (fid) {
+      return files.reduce(function (p, f) {
+        return p.then(function () {
+          var Kf = KIND[fileKind(f.name)]
+          return upload(f, fid, function (x) { bar((sent + x * f.size) / total) }).then(function (u) {
+            sent += f.size; done++
+            pending.splice(pending.indexOf(f), 1)
+            return append('질문', [nowKst(), auth.me.name, Kf.tag + (text ? text + ' · ' : '') + (Kf.tag ? f.name : (text ? '' : '회의 녹음 · ') + f.name), '', '', '', auth.me.email, 'https://drive.google.com/file/d/' + u.id + '/view'])
           })
-        }, Promise.resolve())
-      }).then(function () { d.remove(); toast(one ? (K.tag ? '올렸어요 — 읽고 나면 답이 달립니다.' : '올렸어요 — 받아쓰기가 끝나면 답이 달립니다.') : files.length + '개 올렸어요 — 하나씩 읽고 각각 답이 달립니다.'); refreshChat() },
-        function (e) { d.remove(); if (done) refreshChat(); if (e.message !== 'auth') toast((done ? done + '개는 올렸고 ' : '') + '올리지 못했어요 — ' + e.message) })
-    }
+        })
+      }, Promise.resolve())
+    }).then(function () {
+      sendFiles.busy = false; if (sendB) sendB.disabled = false
+      q.value = ''; q.style.height = 'auto'; q.placeholder = '무엇이든 물어보세요'; renderAtt(); refreshChat()
+    }, function (e) {
+      sendFiles.busy = false; if (sendB) sendB.disabled = false; renderAtt(); if (done) refreshChat()
+      if (e.message !== 'auth') toast((done ? done + '개는 올렸고 ' : '') + '올리지 못했어요 — ' + e.message + ' (남은 파일은 그대로 있어요)')
+    })
   }
   function folderId() {
     return readTab('설정').then(function (t) {
@@ -2369,6 +2380,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, setView: function (v) { view = v }, doneBox: doneBox, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
