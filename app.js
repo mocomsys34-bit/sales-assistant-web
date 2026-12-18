@@ -877,17 +877,28 @@
       (rs.length > 1 ? '<div class="drow"><span></span><button class="primary" data-done="' + rs.map(function (r) { return r._row }).join(',') + '">모두 발행 완료(' + rs.length + '건)</button></div>' : '') + '</div>'
   }
   function markIssued(rs, head) {
-    var cs = head.indexOf('상태'), cd = head.indexOf('발행일')
-    if (cs < 0) return Promise.reject(new Error('「수금」 탭에 상태 칸이 없어요'))
-    var data = []
-    rs.forEach(function (r) {
-      data.push({ range: "'수금'!" + colA(cs) + r._row, values: [['발행 완료']] })
-      if (cd >= 0) data.push({ range: "'수금'!" + colA(cd) + r._row, values: [[toSerial(today())]] })
-    })
-    return api('/values:batchUpdate', { method: 'POST', body: { valueInputOption: 'RAW', data: data } }).then(function () {
-      var who = auth.me.name + '(화면)', now = nowKst()
-      return api('/values/' + rng('변경기록', 'A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', body: { values: rs.map(function (r) { return [now, who, '수금', r._row, '고침: 상태 ' + r['상태'] + ' → 발행 완료 · 발행일=' + today() + ' (' + r['고객명'] + ' ' + r['청구 예정일'] + ')'] }) } }).catch(function () {})
-    })
+    return store.update('수금', head, rs.map(function (r) {
+      return { row: r._row, set: { '상태': '발행 완료', '발행일': today() }, log: '고침: 상태 ' + r['상태'] + ' → 발행 완료 · 발행일=' + today() + ' (' + r['고객명'] + ' ' + r['청구 예정일'] + ')' }
+    }))
+  }
+  // ---------- 데이터 저장 창구(store) ----------
+  // 새 기능은 시트를 직접 부르지 않고 이 창구로 쓴다 — 나중에 별도 DB(서버 API)로 옮길 때 이 안만 바꾸면 되게.
+  //   store.update(탭, 머리글, [{ row: 행 번호(나중엔 id), set: {칸: 값}, log: 변경기록 글 }])
+  var store = {
+    update: function (tab, head, items) {
+      var data = [], bad = []
+      items.forEach(function (it) {
+        Object.keys(it.set).forEach(function (k) {
+          var c = head.indexOf(k); if (c < 0) { bad.push(k); return }
+          var v = it.set[k]; data.push({ range: "'" + tab + "'!" + colA(c) + it.row, values: [[DATE_HEAD.test(k) && v !== '' ? toSerial(v) : v]] })
+        })
+      })
+      if (bad.indexOf('상태') >= 0) return Promise.reject(new Error('「' + tab + '」 탭에 「상태」 칸이 없어요'))
+      return api('/values:batchUpdate', { method: 'POST', body: { valueInputOption: 'RAW', data: data } }).then(function () {
+        var who = auth.me.name + '(화면)', now = nowKst()
+        return api('/values/' + rng('변경기록', 'A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', body: { values: items.map(function (it) { return [now, who, tab, it.row, it.log] }) } }).catch(function () {})
+      })
+    }
   }
   function korDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(0, 4) + '년 ' + s.slice(5, 7) + '월 ' + s.slice(8, 10) + '일' : s.slice(0, 4) + '년 ' + s.slice(5, 7) + '월 (날짜 미정)' }
   function billDay(day, all) {
