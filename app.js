@@ -1747,7 +1747,7 @@
           var s0 = mv['시작일']
           return api('/values/' + rng('유지보수', 'A1:AZ1')).then(function (j) {
             var mh = ((j.values || [])[0] || []).map(function (x) { return String(x).trim() })
-            return append('유지보수', mh.map(function (h) { var v = h in mv ? mv[h] : ''; return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v }))
+            return append('유지보수', mh.map(function (h) { var v = h in mv ? mv[h] : h === '등록일' ? today() : ''; return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v }))
           }).then(function () { append('변경기록', [nowKst(), auth.me.name + '(화면)', '유지보수', '', '추가: ' + got['고객명'] + ' ' + mv['상태'] + ' ' + (s0 || '') + '~' + (mv['종료일'] || '') + ' (새 계약 ' + n + '행)']).catch(function () {}); return n })
         })
         if (extra.opp) save = save.then(function (n) {
