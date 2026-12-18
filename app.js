@@ -240,6 +240,7 @@
     $('#mic').onclick = function () { $('#file').click() }
     talkSetup()
     $('#file').onchange = function () { var f = this.files[0]; this.value = ''; if (f) confirmUpload(f) }
+    dropSetup()
     var q = $('#q')
     q.oninput = function () { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 140) + 'px' }
     q.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !/Mobi/.test(navigator.userAgent)) { e.preventDefault(); send() } }
@@ -377,6 +378,28 @@
     if (m && /^(xlsx|xls|xlsm|csv)$/.test(m[1])) return 'excel'
     if (m && /^(txt|md|docx|hwpx|pdf|jpg|jpeg|png|webp|gif|heic)$/.test(m[1])) return 'doc'
     return 'audio'
+  }
+  // 끌어다 놓기 — 채팅 화면에서 파일을 창 어디든 놓으면 📎 와 같이 올리기 창. (다른 화면 · 올리기 창이 떠 있을 땐 무시)
+  var dropBound = false
+  function dropOk(e) { return view === 'chat' && !document.querySelector('.sheet') && e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0 }
+  function dropSetup() {
+    if (dropBound) return; dropBound = true
+    var depth = 0, ov = function (on) {
+      var o = document.getElementById('dropov')
+      if (on && !o) { o = document.createElement('div'); o.id = 'dropov'; o.innerHTML = '<div>📎 여기에 놓으면 올라가요<small>회의 녹음 · 회의록 · 견적서 · 발주서 · 계약서(pdf · 사진) · 엑셀</small></div>'; document.body.appendChild(o) }
+      if (!on && o) o.remove()
+    }
+    document.addEventListener('dragenter', function (e) { if (!dropOk(e)) return; e.preventDefault(); depth++; ov(true) })
+    document.addEventListener('dragover', function (e) { if (!dropOk(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy' })
+    document.addEventListener('dragleave', function (e) { if (!dropOk(e)) return; depth = Math.max(0, depth - 1); if (!depth) ov(false) })
+    document.addEventListener('drop', function (e) {
+      if (!dropOk(e)) { ov(false); depth = 0; return }
+      e.preventDefault(); depth = 0; ov(false)
+      var fs = e.dataTransfer.files
+      if (!fs || !fs.length) return
+      if (fs.length > 1) toast('한 번에 한 파일씩 올려요 — 「' + fs[0].name + '」 먼저')
+      confirmUpload(fs[0])
+    })
   }
   function confirmUpload(file) {
     var mb = (file.size / 1048576).toFixed(1), K = KIND[fileKind(file.name)]
@@ -2330,6 +2353,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, doneBox: doneBox, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, setView: function (v) { view = v }, doneBox: doneBox, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()

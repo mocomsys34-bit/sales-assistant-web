@@ -277,6 +277,8 @@
   .blogo { height: var(--lh); width: auto; display: block }
   .brand b { font-size: 14px !important; line-height: 1.2; text-align: left; padding-left: calc(var(--lh) * 101 / 88); margin-left: -.06em }
   @media (max-width: 700px) { .brand { --lh: 16px } .brand b { font-size: 12.5px !important } }
+  #dropov { position: fixed; inset: 0; z-index: 90; background: rgba(31, 94, 255, .12); border: 3px dashed var(--brand, #1f5eff); display: flex; align-items: center; justify-content: center; pointer-events: none }
+  #dropov div { background: #fff; padding: 18px 26px; border-radius: 14px; font-size: 17px; font-weight: 600; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.12) } #dropov small { display: block; margin-top: 6px; font-size: 12.5px; font-weight: 400; color: var(--muted) }
   .donebox { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f7f9fc } .donebox .drow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0 } .donebox .drow button { padding: 4px 10px; font-size: 13px }
   .mlist { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto }
   .mpick { text-align: left; padding: 10px 12px; line-height: 1.5 }
@@ -284,6 +286,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
