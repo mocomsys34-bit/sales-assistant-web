@@ -218,7 +218,7 @@
   function shell() {
     app.innerHTML =
       '<header><div class="top"><span class="brand"><img class="blogo" src="logo.png" alt="Innotena"><b>' + esc(CFG.title) + '</b></span><span class="sp"></span>' +
-      '<button class="icon" id="speak" title="새 답 음성을 저절로 틀기">' + (speakOn ? '🔊' : '🔇') + '</button>' +
+      '<button class="icon" id="speak" hidden title="새 답 음성을 저절로 틀기">' + (speakOn ? '🔊' : '🔇') + '</button>' +
       '<button class="icon av" id="menuBtn" title="메뉴">' + esc(String(auth.me.name || '?').charAt(0)) + '</button></div>' +
       '<nav id="tabs">' + VIEWS.filter(function (v) { return v[0] === 'set' || v[0] === view || !(PREF.navHide || {})[v[0]] }).map(function (v) { return '<button data-v="' + v[0] + '"' + (v[0] === view ? ' class="on"' : '') + '>' + navIcon(v[0]) + '<span>' + v[1] + '</span></button>' }).join('') + '</nav>' +
       '<div id="menu" hidden><div class="who">' + esc(auth.me.name) + '</div>' +
@@ -489,7 +489,7 @@
 
   // ---------- 답 음성(드라이브 「영업 음성」 폴더의 m4a — 이 맥의 Qwen3-TTS 가 만든 것) ----------
   function minutesAgo(t) { var d = Date.parse(String(t || '').replace(' ', 'T') + ':00+09:00'); return isFinite(d) ? (Date.now() - d) / 60000 : 99 }
-  function waitingVoice(r) { return r['상태'] === '완료' && !r['음성'] && minutesAgo(r['답변 시각']) < 3 }
+  function waitingVoice(r) { return false }  // (답 음성은 꺼 둠 — 2026-12-18. 다시 켜면: r['상태'] === '완료' && !r['음성'] && minutesAgo(r['답변 시각']) < 3)
   function voiceButton(r) {
     if (r['음성']) return ' · <button class="listen" data-row="' + r._row + '">' + (playingRow === r._row && !player.paused ? '⏸ 멈춤' : '▶ 듣기') + '</button>'
     if (waitingVoice(r) && r['질문자'] === auth.me.name) return ' · <span class="muted">🎧 음성 만드는 중…</span>'
