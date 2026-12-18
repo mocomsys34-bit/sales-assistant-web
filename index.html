@@ -85,7 +85,7 @@
     .tools { flex-wrap: nowrap } .tools .addbtn { order: 9; flex: 0 0 auto; padding: 0 22px; white-space: nowrap }
     .tools .seg { flex: 0 0 420px } .tools .filters { flex: 0 0 auto } .tools #find { flex: 1 1 auto; max-width: 560px }
     #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; align-items: stretch }
-    #cards .rec { margin-bottom: 0; display: flex; flex-direction: column } #cards .day, #cards > p, #cards .calhead, #cards .grid, #cards .tblwrap { grid-column: 1 / -1 }
+    #cards .rec { margin-bottom: 0; display: flex; flex-direction: column } #cards .day, #cards > p, #cards .calhead, #cards .plegend, #cards .nodate, #cards .grid, #cards .tblwrap { grid-column: 1 / -1 }
     #cards .rec dd { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
     #cards .grid .cd { min-height: 110px } #cards .grid .ev { font-size: 12.5px }
     .bubble { max-width: min(86%, 760px) } #composer { max-width: 960px; width: 100%; margin-left: auto; margin-right: auto }
@@ -119,7 +119,12 @@
   .seg button { flex: 1; border: 0; background: none; padding: 9px 6px; font: inherit; font-weight: 600; color: var(--muted, #666); cursor: pointer }
   .seg button.on { background: var(--brand, #1f5eff); color: #fff }
   .seg.small { display: inline-flex; margin: 0 } .seg.small button { padding: 5px 12px; flex: none }
-  .calhead { display: flex; align-items: center; gap: 8px; margin: 4px 2px 8px } .calhead b { flex: 1; text-align: center }
+  .calhead { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 4px 2px 8px; position: relative } .calhead b { text-align: center; min-width: 8.5em }
+  .calhead .now { position: absolute; right: 0; top: 50% ; transform: translateY(-50%) }
+  .grid .cd.hol .n { color: #c0392b } .grid .hn { display: block; font-size: 10px; color: #c0392b; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .grid .cd.hol { background: #fff7f6 }
+  .grid .ev.cs { box-shadow: inset 3px 0 0 currentColor }
+  .plegend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; font-size: 12px; color: #555; margin: -2px 2px 8px } .plegend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px }
+  .pdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0 }
   .calhead button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 10px; font: inherit; cursor: pointer }
   .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px }
   .grid .wd { text-align: center; font-size: 12px; color: #777; padding: 2px 0 } .grid .we { color: #c0392b }
@@ -278,6 +283,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=35"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>

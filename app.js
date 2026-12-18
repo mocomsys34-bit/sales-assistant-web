@@ -532,6 +532,7 @@
         t.rows.forEach(function (r) { r._m = best[r['고객명']] || (buy[r['고객명']] ? '납품 중' : '구매 전') }); return t })
       : tab === '유지보수' ? readTab(tab).then(function (t) { markM(t.rows); return t })
       : tab === '계약' ? readMany(['계약', '유지보수']).then(function (d) { var t = d['계약']; markDlv(t.rows, markM(d['유지보수'].rows)); return t })
+      : (tab === '일정' || tab === '수금') ? readMany([tab, '공휴일']).then(function (d) { setHols(d['공휴일'].rows); return d[tab] }, function () { return readTab(tab) })
       : readTab(tab)
     load.then(function (t) {
       var st = (t.stages || []).slice().sort(function (a, b) { return Number(a['순서']) - Number(b['순서']) })
@@ -671,7 +672,7 @@
           var badge = r._s || r['단계'] || r['상태'] || r['유형'] || r._m || ''
           var day = ''
           if (tab === '일정' && r['날짜'] !== lastDay) { lastDay = r['날짜']; day = '<div class="day">' + esc(dayLabel(r['날짜'])) + '</div>' }
-          var head = tab === '일정' ? esc([r['시작'], r['끝']].filter(Boolean).join('–') || '종일') + ' · <b>' + esc(r['고객명'] || r['유형'] || '') + '</b>' : '<b>' + esc(r[tt[0]]) + '</b>'
+          var head = tab === '일정' ? '<i class="pdot" style="background:' + personColor(r['담당 영업'])[1] + '" title="' + esc(r['담당 영업'] || '') + '"></i>' + esc([r['시작'], r['끝']].filter(Boolean).join('–') || '종일') + ' · <b>' + esc(r['고객명'] || r['유형'] || '') + '</b>' : '<b>' + esc(r[tt[0]]) + '</b>'
           var cb = ''; if (tab !== '고객' && r['고객명']) cb = '<button class="cust" data-cust="' + esc(r['고객명']) + '" title="고객 한눈에 보기">고객 보기 ›</button>'
           return day + '<div class="rec' + (FORM[tab] ? ' edit' : '') + '" data-row="' + r._row + '"><div class="h">' + head + (badge ? '<span class="badge b-' + bc(badge) + '">' + esc(tab === '유지보수' || tab === '고객' ? mlabel(badge) : badge) + '</span>' : '') + (tab === '유지보수' ? mtags(r) : '') + cb + '</div>' +
             '<div class="t">' + esc(r[tt[1]]) + '</div><dl>' + t.head.filter(function (h) { return h && tt.indexOf(h) < 0 && h !== '단계' && h !== '상태' && h !== '유형' && !(tab === '일정' && /^(날짜|시작|끝|고객명)$/.test(h)) && String(r[h]).trim() !== '' })
@@ -727,21 +728,49 @@
   }
   // 일정 달력 — 한 달 칸(월요일 시작), 칸을 누르면 그날로 새 일정, 일정을 누르면 고치기
   var calKind = localStorage.getItem('sa.calKind2') || '영업', calMode = localStorage.getItem('sa.calMode2') || 'month', calMonth = ''  // 달력 먼저(v23)
+  // 공휴일(시트 「공휴일」 탭 — tools/holidays.py 가 하루 한 번 구글 「대한민국의 휴일」에서 더함). 이름이 「취소」로 시작하면 뺀다
+  var HOLS = {}
+  function setHols(rows) { HOLS = {}; (rows || []).forEach(function (h) { var k = String(h['날짜'] || '').slice(0, 10); if (k.length === 10 && !/^취소/.test(String(h['이름'] || ''))) HOLS[k] = String(h['이름'] || '공휴일') }) }
+  // 달 넘기기 — 「‹ 2026년 12월 ›」 처럼 화살표를 제목 바로 양옆에, 「이번 달」은 오른쪽 끝
+  function calHead(ym, title) {
+    var y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)), pad = function (n) { return (n < 10 ? '0' : '') + n }
+    var shift = function (k) { var d = new Date(y, m - 1 + k, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) }
+    return '<div class="calhead"><button data-mon="' + shift(-1) + '" aria-label="이전 달">‹</button><b>' + y + '년 ' + m + '월' + (title || '') + '</b><button data-mon="' + shift(1) + '" aria-label="다음 달">›</button>' +
+      (ym !== thisMonth() ? '<button class="now" data-mon="' + thisMonth() + '">이번 달</button>' : '') + '</div>'
+  }
+  // 일정 색 — 담당자마다 다른 색(이름으로 정해져 누가 봐도 같다). CS 캘린더 일정은 왼쪽 굵은 선
+  var PCOL = [['#e8f0fe', '#1a4fc4'], ['#e6f6ec', '#17803d'], ['#fff1e0', '#b45309'], ['#f3e8ff', '#7e22ce'], ['#fde7f1', '#be185d'], ['#e0f7f6', '#0f766e'], ['#f5ede6', '#7c4a1e'], ['#fff9db', '#8a6d00'], ['#ffe4e1', '#b42318'], ['#eef0f3', '#374151']]
+  function personColor(name) {
+    name = String(name || '').trim(); if (!name) return PCOL[9]
+    var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 9973
+    return PCOL[h % 9]
+  }
+  // 일정 → 영업활동 한 줄(영업 캘린더 · 고객 탭에 있는 고객만). 없으면 null
+  function scheduleActivity(got, custNames) {
+    var c = String(got['고객명'] || '').trim()
+    if (!c || (custNames || []).indexOf(c) < 0 || got['캘린더'] === 'CS' || got['상태'] === '취소') return null
+    return { '날짜': got['날짜'], '고객명': c, '담당 영업': got['담당 영업'] || '', '유형': got['유형'] || '일정',
+      '내용': ['[일정]', [got['시작'], got['끝']].filter(Boolean).join('–'), got['내용'] || got['유형'] || '', got['장소'] ? '(' + got['장소'] + ')' : ''].filter(Boolean).join(' '), '다음 할 일': '' }
+  }
+  function personLegend(xs) {
+    var seen = {}; xs.forEach(function (r) { seen[String(r['담당 영업'] || '').trim() || '담당 없음'] = 1 })
+    var ns = Object.keys(seen).sort(); if (!ns.length) return ''
+    return '<div class="plegend">' + ns.map(function (n) { var c = personColor(n === '담당 없음' ? '' : n); return '<span><i style="background:' + c[1] + '"></i>' + esc(n) + '</span>' }).join('') + '</div>'
+  }
   function monthGrid(xs) {
     var ym = calMonth || thisMonth(), y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7))
     var first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7
     var pad = function (n) { return (n < 10 ? '0' : '') + n }
-    var shift = function (k) { var d = new Date(y, m - 1 + k, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) }
     var by = {}; xs.forEach(function (r) { var d = String(r['날짜']); if (d.slice(0, 7) === ym) (by[d] = by[d] || []).push(r) })
-    var h = '<div class="calhead"><button data-mon="' + shift(-1) + '">‹</button><b>' + y + '년 ' + m + '월</b><button data-mon="' + shift(1) + '">›</button>' +
-      (ym !== thisMonth() ? '<button data-mon="' + thisMonth() + '">이번 달</button>' : '') + '</div><div class="grid">' +
+    var h = calHead(ym) + personLegend(xs.filter(function (r) { return String(r['날짜']).slice(0, 7) === ym })) + '<div class="grid">' +
       '월화수목금토일'.split('').map(function (w, i) { return '<div class="wd' + (i > 4 ? ' we' : '') + '">' + w + '</div>' }).join('')
     for (var i = 0; i < lead; i++) h += '<div class="cd blank"></div>'
     for (var d = 1; d <= days; d++) {
       var key = ym + '-' + pad(d), wk = (lead + d - 1) % 7
-      h += '<div class="cd' + (key === today() ? ' today' : '') + (wk > 4 ? ' we' : '') + '" data-day="' + key + '"><span class="n">' + d + '</span>' +
+      h += '<div class="cd' + (key === today() ? ' today' : '') + (wk > 4 ? ' we' : '') + (HOLS[key] ? ' hol' : '') + '" data-day="' + key + '"><span class="n">' + d + '</span>' + (HOLS[key] ? '<span class="hn">' + esc(HOLS[key]) + '</span>' : '') +
         (by[key] || []).map(function (r) {
-          return '<div class="ev ' + (r['캘린더'] === 'CS' ? 'cs' : 'sales') + (r['상태'] === '취소' ? ' off' : '') + '" data-row="' + r._row + '">' + esc((r['시작'] ? r['시작'] + ' ' : '') + (r['고객명'] || r['내용'] || r['유형'] || '')) + '</div>'
+          var c = personColor(r['담당 영업'])
+          return '<div class="ev ' + (r['캘린더'] === 'CS' ? 'cs' : 'sales') + (r['상태'] === '취소' ? ' off' : '') + '" style="background:' + c[0] + ';color:' + c[1] + '" title="' + esc(r['담당 영업'] || '') + '" data-row="' + r._row + '">' + esc((r['시작'] ? r['시작'] + ' ' : '') + (r['고객명'] || r['내용'] || r['유형'] || '')) + '</div>'
         }).join('') + '</div>'
     }
     return h + '</div>'
@@ -758,7 +787,6 @@
     var ym = calMonth || thisMonth(), y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7))
     var first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7
     var pad = function (n) { return (n < 10 ? '0' : '') + n }
-    var shift = function (k) { var d = new Date(y, m - 1 + k, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1) }
     var by = {}; xs.forEach(function (r) { var d = String(r['청구 예정일']); if (billTodo(r) && d.slice(0, 7) === ym) (by[d.length === 10 ? d : ym] = by[d.length === 10 ? d : ym] || []).push(r) })
     var cell = function (key, label) {
       var b = by[key] || []; if (!b.length) return label
@@ -766,14 +794,13 @@
       return label + '<div class="bev' + (late ? ' late' : '') + '" data-bday="' + key + '"><b>' + b.length + '건</b> ' + money(sumOf(b, '금액(원)')) + '</div>' +
         b.slice(0, 3).map(function (r) { return '<div class="bn">' + esc(r['고객명']) + '</div>' }).join('') + (b.length > 3 ? '<div class="bn muted">외 ' + (b.length - 3) + '곳</div>' : '')
     }
-    var h = '<div class="calhead"><button data-mon="' + shift(-1) + '">‹</button><b>' + y + '년 ' + m + '월 계산서 발행</b><button data-mon="' + shift(1) + '">›</button>' +
-      (ym !== thisMonth() ? '<button data-mon="' + thisMonth() + '">이번 달</button>' : '') + '</div>' +
+    var h = calHead(ym, ' 계산서 발행') +
       (by[ym] ? '<div class="nodate">' + cell(ym, '<b>날짜 미정</b> <span class="muted">(엑셀에 발행일 없음)</span>') + '</div>' : '') + '<div class="grid bill">' +
       '월화수목금토일'.split('').map(function (w, i) { return '<div class="wd' + (i > 4 ? ' we' : '') + '">' + w + '</div>' }).join('')
     for (var i = 0; i < lead; i++) h += '<div class="cd blank"></div>'
     for (var d = 1; d <= days; d++) {
       var key = ym + '-' + pad(d), wk = (lead + d - 1) % 7
-      h += '<div class="cd' + (key === today() ? ' today' : '') + (wk > 4 ? ' we' : '') + (by[key] ? ' has' : '') + '"' + (by[key] ? ' data-bday="' + key + '"' : '') + '>' + cell(key, '<span class="n">' + d + '</span>') + '</div>'
+      h += '<div class="cd' + (key === today() ? ' today' : '') + (wk > 4 ? ' we' : '') + (HOLS[key] ? ' hol' : '') + (by[key] ? ' has' : '') + '"' + (by[key] ? ' data-bday="' + key + '"' : '') + '>' + cell(key, '<span class="n">' + d + '</span>' + (HOLS[key] ? '<span class="hn">' + esc(HOLS[key]) + '</span>' : '')) + '</div>'
     }
     return h + '</div>'
   }
@@ -1554,8 +1581,11 @@
         var newCust = got['고객명'] && tab !== '고객' && L['고객'].indexOf(got['고객명']) < 0
         if (newCust && tab === '지원이력') { if (!confirm('「' + got['고객명'] + '」은 고객 탭에 없는 업체예요.\n고객 탭에도 새 고객으로 등록하고 저장할까요?')) return }
         else if (newCust && (tab === '영업기회' || extra.opp)) { if (!confirm('「' + got['고객명'] + '」은 고객 탭에 없는 업체예요.\n고객 탭에도 새 고객(영업 중)으로 등록하고 저장할까요?')) return }
+        else if (newCust && tab === '일정') { if (!confirm('「' + got['고객명'] + '」은 고객 탭에 없는 업체예요.\n고객으로 등록하지 않고 일정만 저장할까요?\n(고객 활동 내역에는 남지 않아요)')) return }
         else if (newCust && !confirm('「' + got['고객명'] + '」은 고객 탭에 없는 이름이에요. 그대로 저장할까요?')) return
         if (tab === '고객' && !r && L['고객'].indexOf(got['고객명']) >= 0) { toast('이미 있는 고객이에요 — 목록에서 눌러 고쳐 주세요'); return }
+        // 계산서 날짜를 손으로 바꾸면 「발행일 기준」을 비운다 — 그 뒤엔 공휴일이 바뀌어도 자동으로 옮기지 않는다(요청 · 수동 날짜)
+        if (tab === '수금' && r && head.indexOf('발행일 기준') >= 0 && got['청구 예정일'] && String(got['청구 예정일']) !== String(r['청구 예정일'] || '')) got['발행일 기준'] = ''
         var row = head.map(function (h) {
           if (h in got) return got[h]
           if (r) return r[h] == null ? '' : r[h]
@@ -1569,6 +1599,13 @@
         var save = r
           ? api('/values/' + rng(tab, 'A' + r._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [row] } }).then(function () { return r._row })
           : append(tab, row).then(function (j) { var m = /![A-Z]+(\d+)/.exec((j.updates || {}).updatedRange || ''); return m ? m[1] : '' })
+        // 새 영업 일정 — 고객 탭에 있는 고객이면 「영업활동」에도 한 줄(고객 화면 활동 내역에 보이게). 없는 업체는 일정만(고객으로 만들지 않음)
+        if (tab === '일정' && !r) { var act = scheduleActivity(got, L['고객']); if (act) save = save.then(function (n) {
+          return readTab('영업활동').then(function (t) {
+            return append('영업활동', t.head.map(function (h) { var v = act[h] == null ? '' : act[h]; return DATE_HEAD.test(h) && v !== '' ? toSerial(v) : v })).then(function () {
+              append('변경기록', [nowKst(), auth.me.name + '(화면)', '영업활동', '', '추가(일정에서): ' + act['고객명'] + ' · ' + act['내용']]).catch(function () {}); return n })
+          }).then(null, function () { return n })
+        }) }
         // CS 기록은 고객 정보에도 — 「최근 CS」 칸을 바꾸고, 처음 보는 요청자는 고객 담당자에 덧붙인다(없는 고객이면 새로 등록)
         if (tab === '지원이력' && !newCust) save = save.then(function (n) {
           var cr = L._custRows.filter(function (x) { return x['고객명'] === got['고객명'] })[0]; if (!cr) return n
@@ -2237,6 +2274,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
