@@ -416,7 +416,11 @@
     var al = attList(r['첨부']); if (!al.length) return ''
     return '<div class="files">' + al.map(function (a) {
       var k = KIND[fileKind(a.name || r['질문'])]
-      return '<a class="fchip" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="' + esc(a.name || k.label) + '"><span class="fi">' + k.icon + '</span><span class="fn">' + esc(a.name || k.label) + '</span></a>'
+      // 이름 = 열기(드라이브 미리보기 — 휴대폰은 드라이브 앱) · ⬇ = 원래 이름으로 내려받기(설치된 프로그램으로 열림)
+      var m = /\/d\/([\w-]{10,})|[?&]id=([\w-]{10,})/.exec(a.url), id = m && (m[1] || m[2])
+      var dl = id ? 'https://drive.google.com/uc?export=download&id=' + id : a.url
+      return '<span class="fchip"><a class="fo" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="열기 — ' + esc(a.name || k.label) + '"><span class="fi">' + k.icon + '</span><span class="fn">' + esc(a.name || k.label) + '</span></a>' +
+        '<a class="fdl" href="' + esc(dl) + '" download="' + esc(a.name || '') + '" target="_blank" rel="noopener" title="내려받기 — 설치된 프로그램으로 열기" aria-label="내려받기">⬇</a></span>'
     }).join('') + '</div>'
   }
   function fileKind(name) {
