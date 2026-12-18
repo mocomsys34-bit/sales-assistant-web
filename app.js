@@ -665,7 +665,7 @@
           if (calKind !== '전체') xs = xs.filter(function (r) { return (r['캘린더'] === 'CS' ? 'CS' : '영업') === calKind })
           if ($('#mine').checked) xs = xs.filter(function (r) { return !r['담당 영업'] || r['담당 영업'] === auth.me.name })
           $('.pastOpt').style.display = calMode === 'month' ? 'none' : ''
-          if (calMode === 'month') { $('#sum').innerHTML = ''; $('#cards').innerHTML = monthGrid(xs); return }
+          if (calMode === 'month') { $('#sum').innerHTML = ''; $('#cards').innerHTML = monthGrid(xs, rows.filter(function (r) { return calKind === '전체' || (r['캘린더'] === 'CS' ? 'CS' : '영업') === calKind })); return }
           if (!$('#past').checked) xs = xs.filter(function (r) { return String(r['날짜']) >= today() })
         }
         if (tab === '유지보수' && mMode === 'fc') { $('#sum').innerHTML = ''; if (fcB === undefined) { $('#cards').innerHTML = '<p class="muted">불러오는 중…</p>'; readTab('손익').then(function (p) { fcB = fcBase(p.rows); draw() }, function () { fcB = null; draw() }); return } var ow0 = $('#mown') && $('#mown').value; $('#cards').innerHTML = fcView(ow0 ? rows.filter(function (r) { return (r._own || '담당 없음') === ow0 }) : rows, fcB); return }
@@ -820,17 +820,18 @@
     return { '날짜': got['날짜'], '고객명': c, '담당 영업': got['담당 영업'] || '', '유형': got['유형'] || '일정',
       '내용': ['[일정]', [got['시작'], got['끝']].filter(Boolean).join('–'), got['내용'] || got['유형'] || '', got['장소'] ? '(' + got['장소'] + ')' : ''].filter(Boolean).join(' '), '다음 할 일': '' }
   }
-  function personLegend(xs) {
-    var seen = {}; xs.forEach(function (r) { seen[String(r['담당 영업'] || '').trim() || '담당 없음'] = 1 })
+  // 색 안내 — 이 캘린더에 일정이 있는 사람 모두(「내 일정만」 · 이번 달과 상관없이). all 을 안 주면 xs 만
+  function personLegend(xs, all) {
+    var seen = {}; xs.concat(all || []).forEach(function (r) { seen[String(r['담당 영업'] || '').trim() || '담당 없음'] = 1 })
     var ns = Object.keys(seen).sort(); if (!ns.length) return ''
     return '<div class="plegend">' + ns.map(function (n) { var c = personColor(n === '담당 없음' ? '' : n); return '<span><i style="background:' + c[1] + '"></i>' + esc(n) + '</span>' }).join('') + '</div>'
   }
-  function monthGrid(xs) {
+  function monthGrid(xs, all) {
     var ym = calMonth || thisMonth(), y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7))
     var first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7
     var pad = function (n) { return (n < 10 ? '0' : '') + n }
     var by = {}; xs.forEach(function (r) { var d = String(r['날짜']); if (d.slice(0, 7) === ym) (by[d] = by[d] || []).push(r) })
-    var h = calHead(ym) + personLegend(xs.filter(function (r) { return String(r['날짜']).slice(0, 7) === ym })) + '<div class="grid">' +
+    var h = calHead(ym) + personLegend(xs.filter(function (r) { return String(r['날짜']).slice(0, 7) === ym }), all) + '<div class="grid">' +
       '월화수목금토일'.split('').map(function (w, i) { return '<div class="wd' + (i > 4 ? ' we' : '') + '">' + w + '</div>' }).join('')
     for (var i = 0; i < lead; i++) h += '<div class="cd blank"></div>'
     for (var d = 1; d <= days; d++) {
@@ -2400,6 +2401,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
