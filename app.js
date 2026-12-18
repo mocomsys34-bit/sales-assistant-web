@@ -277,13 +277,14 @@
     busy = true
     readTab('질문').then(function (t) {
       busy = false
-      chatRows = t.rows.filter(function (r) { return chatMine(r, auth.me) }).slice(-80)
+      chatRows = (CHAT_SPLIT ? t.rows.filter(function (r) { return chatMine(r, auth.me) }) : t.rows).slice(-80)
       renderChat()
       schedule()
     }, function (e) { busy = false; if (e.message !== 'auth' && e.message !== 'access') { toast(e.message); schedule() } })
   }
   // 채팅은 사람마다 따로 — 내가 보낸 질문(메일, 없으면 이름)과 모두에게 가는 알림(「AI Agent」 — 실적 엑셀 바뀜 등)만 보인다.
   // (화면만 나눈 것 — 시트 「질문」 탭에는 모두의 질문이 그대로 있다)
+  var CHAT_SPLIT = false  // 사람마다 나누기 — 아직 끔(사용자 2026-12-18 「아직 나누지 말고」). true 로 바꾸면 켜짐
   function chatMine(r, me) {
     if (String(r['질문자'] || '') === 'AI Agent') return true
     var em = String(r['메일'] || '').trim().toLowerCase()
