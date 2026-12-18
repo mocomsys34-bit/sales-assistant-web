@@ -69,7 +69,7 @@
   footer { flex-wrap: wrap } #att { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 2px 0 4px } #att[hidden] { display: none }
   .attf { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 4px 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #f7f9fc; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .attf small { color: var(--muted) }
   .attx { border: 0; background: none; padding: 2px 6px; font-size: 12px; cursor: pointer; color: var(--muted) } .attbar { flex-basis: 100%; height: 4px; background: #e6ebf2; border-radius: 2px; overflow: hidden } .attbar i { display: block; height: 100%; width: 0; background: var(--brand, #1f5eff) }
-  footer[hidden] { display: none } footer textarea { resize: none; max-height: 140px } footer button { flex: none; white-space: nowrap }
+  footer[hidden] { display: none } footer textarea { resize: none; max-height: 140px; flex: 1 1 0; min-width: 0; width: auto } footer button { flex: none; white-space: nowrap }
   .list input { margin-bottom: 8px } #sum { font-size: 14px; margin: 0 2px 10px; font-weight: 600 } #sum .muted { font-weight: 400 }
   /* 목록 위 도구 줄 — 찾기 · 고르기 · 입력 단추를 같은 높이로 */
   .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px }
@@ -289,6 +289,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>
