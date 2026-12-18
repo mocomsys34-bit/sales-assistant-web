@@ -1,7 +1,7 @@
 {
   "id": "/sales-assistant-web/",
-  "name": "영업비서",
-  "short_name": "영업비서",
+  "name": "이노테나 AI Agent",
+  "short_name": "AI Agent",
   "description": "엠파워 영업 관리 — 고객 · 영업기회 · 유지보수 · 계산서",
   "lang": "ko",
   "start_url": "/sales-assistant-web/",

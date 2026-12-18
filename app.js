@@ -13,7 +13,7 @@
 // 시트: 처음 한 번 주소를 붙여 넣거나 ?sheet=<주소 또는 ID> 링크로 연다(이 기기에 기억). 시트를 공유받지 못한 계정은 아무것도 못 본다.
 (function () {
   'use strict'
-  var CFG = Object.assign({ clientId: '', domain: '', title: '영업비서' }, window.SALES_CONFIG || {})
+  var CFG = Object.assign({ clientId: '', domain: '', title: 'AI Agent' }, window.SALES_CONFIG || {})
   var SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly openid email profile'
   var SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
   var API = 'https://sheets.googleapis.com/v4/spreadsheets/'
@@ -2045,7 +2045,7 @@
     $('#uAdd', box).onclick = function () {
       var em = $('#uEmail', box).value.trim().toLowerCase(), role = $('#uRole', box).value, mail = $('#uMail', box).checked
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast('이메일 주소를 확인해 주세요'); return }
-      if (!confirm(em + ' 계정을 등록할까요?\n권한: ' + ROLE[role] + '\n이 계정에 영업 관리 시트가 공유되고, 그 계정으로 영업비서 앱에 로그인할 수 있게 됩니다.' + (mail ? '\n(구글이 안내 메일을 보냅니다)' : ''))) return
+      if (!confirm(em + ' 계정을 등록할까요?\n권한: ' + ROLE[role] + '\n이 계정에 영업 관리 시트가 공유되고, 그 계정으로 AI Agent 앱에 로그인할 수 있게 됩니다.' + (mail ? '\n(구글이 안내 메일을 보냅니다)' : ''))) return
       $('#uAdd', box).disabled = true
       addUser(em, role, mail).then(function () {
         $('#uEmail', box).value = ''; toast(em + ' 계정을 등록했어요 — 앱 주소를 보내 주세요'); usersBox()
@@ -2059,7 +2059,7 @@
     box.addEventListener('click', function (e) {
       var u = e.target.closest('[data-unshare]'); if (!u) return
       var em = u.getAttribute('data-em')
-      if (!confirm(em + ' 계정을 뺄까요?\n이 계정은 더 이상 영업비서 앱과 시트를 열 수 없게 됩니다.')) return
+      if (!confirm(em + ' 계정을 뺄까요?\n이 계정은 더 이상 AI Agent 앱과 시트를 열 수 없게 됩니다.')) return
       drive('files/' + sheetId() + '/permissions/' + u.getAttribute('data-unshare') + '?supportsAllDrives=true', { method: 'DELETE' }).then(function () {
         append('변경기록', [nowKst(), auth.me.name + '(화면)', '설정', '', '계정 뺌: ' + em]).catch(function () {}); toast(em + ' 계정을 뺐어요'); usersBox()
       }, function (e2) { if (e2.message !== 'auth') { toast('앱에서 빼지 못했어요 — 열린 시트의 「공유」에서 빼 주세요'); window.open(shareUrl(), '_blank', 'noopener') } })
@@ -2077,7 +2077,7 @@
       var st = d['단계'].rows.slice().sort(function (a, b) { return Number(a['순서']) - Number(b['순서']) })
       var views = VIEWS.filter(function (v) { return v[0] !== 'set' })
       var h = '<div class="setp">' +
-        '<section class="sbox" id="setUsers"><h3>사용자(계정) 등록</h3><p class="hint">영업비서는 영업 관리 시트를 공유받은 Google 계정만 들어올 수 있어요. 여기서 이메일을 등록하면 그 계정에 시트(와 회의록 · 음성 폴더)가 공유되고, 그 계정으로 앱에 로그인할 수 있어요. 「편집」은 앱에서 고치기 · 지우기까지, 「보기만」은 읽기만 돼요.</p>' +
+        '<section class="sbox" id="setUsers"><h3>사용자(계정) 등록</h3><p class="hint">AI Agent 는 영업 관리 시트를 공유받은 Google 계정만 들어올 수 있어요. 여기서 이메일을 등록하면 그 계정에 시트(와 회의록 · 음성 폴더)가 공유되고, 그 계정으로 앱에 로그인할 수 있어요. 「편집」은 앱에서 고치기 · 지우기까지, 「보기만」은 읽기만 돼요.</p>' +
           '<div class="addline" style="max-width:640px;flex-wrap:wrap"><input id="uEmail" type="email" placeholder="name@gmail.com" autocomplete="off" style="min-width:220px"><select id="uRole"><option value="writer">편집 — 앱에서 고치기 가능</option><option value="reader">보기만</option></select><button class="primary" id="uAdd">계정 등록</button></div>' +
           '<label class="chk"><input type="checkbox" id="uMail"> 구글 안내 메일 보내기</label>' +
           '<div class="row" style="justify-content:flex-start;gap:6px"><button id="uOpen">시트 공유 화면 열기</button><button id="uCopy">앱 주소 복사</button></div>' +
