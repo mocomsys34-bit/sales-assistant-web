@@ -272,17 +272,17 @@
   .chart rect:hover { opacity: .8 } .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 4px } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px }
   .tw { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: var(--r, 12px) } .tw .tbl { margin: 0; border: 0 } .tbl.num td, .tbl.num th { text-align: right; white-space: nowrap } .tbl.num td:first-child, .tbl.num th:first-child { text-align: left; position: sticky; left: 0; background: #fff }
   .tbl.num td small { margin-left: 4px; font-size: 11px; color: var(--muted) } .tbl td.neg { color: #e5484d }
-  /* 회사 로고 위, 「AI Agent」 아래 가운데 — PC · 휴대폰 모두 */
-  .brand { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; flex: none }
-  .blogo { height: 20px; width: auto; display: block }
-  .brand b { font-size: 14px !important; line-height: 1.2; text-align: center }
-  @media (max-width: 700px) { .blogo { height: 16px } .brand b { font-size: 12.5px !important } }
+  /* 회사 로고 위, 「AI Agent」 아래 — 글자 시작을 로고의 「I」(Innotena) 왼쪽 끝에 맞춤(logo.png 404×88 중 101px 지점 = 로고 높이 × 1.148) — PC · 휴대폰 모두 */
+  .brand { --lh: 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: none }
+  .blogo { height: var(--lh); width: auto; display: block }
+  .brand b { font-size: 14px !important; line-height: 1.2; text-align: left; padding-left: calc(var(--lh) * 101 / 88); margin-left: -.06em }
+  @media (max-width: 700px) { .brand { --lh: 16px } .brand b { font-size: 12.5px !important } }
   .mlist { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto }
   .mpick { text-align: left; padding: 10px 12px; line-height: 1.5 }
 </style>
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>
