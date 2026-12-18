@@ -336,7 +336,9 @@
     }
     main.innerHTML = chatRows.map(function (r) {
       var mine = r['질문자'] === auth.me.name
-      var att = r['첨부'] ? '<a class="att" href="' + esc(r['첨부']) + '" target="_blank" rel="noopener">' + KIND[fileKind(r['질문'])].icon + ' ' + KIND[fileKind(r['질문'])].label + '</a>' : ''
+      var al = String(r['첨부'] || '').split(/\s+/).filter(Boolean)
+      var att = al.length > 1 ? al.map(function (u, k) { return '<a class="att" href="' + esc(u) + '" target="_blank" rel="noopener">📎 파일 ' + (k + 1) + '</a>' }).join(' ')
+        : al.length ? '<a class="att" href="' + esc(al[0]) + '" target="_blank" rel="noopener">' + KIND[fileKind(r['질문'])].icon + ' ' + KIND[fileKind(r['질문'])].label + '</a>' : ''
       var st = status(r)
       var ans = st ? '<div class="bubble a pending"><span class="dot"></span>' + st + '</div>'
         : '<div class="bubble a' + (r['상태'] === '오류' ? ' error' : '') + '">' + fmtAnswer(r['답변']) +
@@ -403,6 +405,11 @@
     excel: { icon: '📊', label: '엑셀', tag: '[엑셀] ', title: '엑셀 올리기', ph: '메모(선택) — 예: 12월 실적 / 미르화학 견적서',
       hint: '회사 「YYYY년 실적(예정포함)」 엑셀이면 「실적」 · 「손익」 탭과 비교해 먼저 보여 드리고 「넣어줘」 하면 넣어요. 엑셀 견적서 · 발주서면 읽어서 고객 · 영업기회 · 계약에 등록해요.' }
   }
+  // 파일 올린 질문 글 — 하나면 예전처럼(「[문서] 메모 · 이름」), 여럿이면 「[파일 N개] 메모 · 이름, 이름」
+  function fileQuestion(names, text) {
+    if (names.length === 1) { var Kf = KIND[fileKind(names[0])]; return Kf.tag + (text ? text + ' · ' : '') + (Kf.tag ? names[0] : (text ? '' : '회의 녹음 · ') + names[0]) }
+    return '[파일 ' + names.length + '개] ' + (text ? text + ' · ' : '') + names.join(', ')
+  }
   function fileKind(name) {
     var t = String(name || '')
     if (/^\[엑셀\]/.test(t)) return 'excel'
@@ -461,23 +468,26 @@
     if (sendB) sendB.disabled = true
     renderAtt('올리는 중…')
     var bar = function (x) { var i = document.querySelector('#att .attbar i'); if (i) i.style.width = Math.round(x * 100) + '%' }
+    var links = []
     folderId().then(function (fid) {
+      // 파일을 모두 올린 뒤 질문 한 줄로 — 첨부 칸에 링크를 줄바꿈으로(여러 파일 = 같은 건 하나)
       return files.reduce(function (p, f) {
         return p.then(function () {
-          var Kf = KIND[fileKind(f.name)]
           return upload(f, fid, function (x) { bar((sent + x * f.size) / total) }).then(function (u) {
             sent += f.size; done++
-            pending.splice(pending.indexOf(f), 1)
-            return append('질문', [nowKst(), auth.me.name, Kf.tag + (text ? text + ' · ' : '') + (Kf.tag ? f.name : (text ? '' : '회의 녹음 · ') + f.name), '', '', '', auth.me.email, 'https://drive.google.com/file/d/' + u.id + '/view'])
+            links.push('https://drive.google.com/file/d/' + u.id + '/view')
           })
         })
       }, Promise.resolve())
     }).then(function () {
+      return append('질문', [nowKst(), auth.me.name, fileQuestion(files.map(function (f) { return f.name }), text), '', '', '', auth.me.email, links.join('\n')])
+    }).then(function () {
+      files.forEach(function (f) { var k = pending.indexOf(f); if (k >= 0) pending.splice(k, 1) })
       sendFiles.busy = false; if (sendB) sendB.disabled = false
       q.value = ''; q.style.height = 'auto'; q.placeholder = '무엇이든 물어보세요'; renderAtt(); refreshChat()
     }, function (e) {
       sendFiles.busy = false; if (sendB) sendB.disabled = false; renderAtt(); if (done) refreshChat()
-      if (e.message !== 'auth') toast((done ? done + '개는 올렸고 ' : '') + '올리지 못했어요 — ' + e.message + ' (남은 파일은 그대로 있어요)')
+      if (e.message !== 'auth') toast('올리지 못했어요 — ' + e.message + ' (파일은 그대로 있어요 — 다시 보내 주세요)')
     })
   }
   function folderId() {
@@ -2435,6 +2445,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
