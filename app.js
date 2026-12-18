@@ -261,7 +261,29 @@
     if (!sheetId()) return askSheet()
     if (!start.once && PREF.home && VIEWS.some(function (x) { return x[0] === PREF.home })) view = PREF.home
     start.once = true
-    shell(); go(view)
+    linkMe().then(function () { shell(); go(view) })
+  }
+  // 계정 ↔ 영업 · CS 인력 연결 — 「설정」 탭 「계정:<메일>」 = 목록의 이름. 연결돼 있으면 앱 안 이름(질문자 · 내 일정 · 기록)을 그 이름으로
+  function linkKey(email) { return '계정:' + String(email || '').trim().toLowerCase() }
+  function linkedName(setRows, email) {
+    var k = linkKey(email), r = (setRows || []).filter(function (x) { return String(x['항목'] || '').trim().toLowerCase() === k })[0]
+    return r ? String(r['값'] || '').trim() : ''
+  }
+  function linkMe() {
+    if (!auth || !auth.me) return Promise.resolve()
+    if (!auth.me.gname) auth.me.gname = auth.me.name
+    return readTab('설정').then(function (t) {
+      var n = linkedName(t.rows, auth.me.email)
+      auth.me.name = n || auth.me.gname; auth.me.linked = !!n
+    }, function () {})
+  }
+  function setLink(email, name) {
+    var k = linkKey(email)
+    return readTab('설정').then(function (t) {
+      var r = t.rows.filter(function (x) { return String(x['항목'] || '').trim().toLowerCase() === k })[0]
+      var w = r ? api('/values/' + rng('설정', 'A' + r._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [[k, name]] } }) : (name ? append('설정', [k, name]) : Promise.resolve())
+      return w.then(function () { append('변경기록', [nowKst(), auth.me.name + '(화면)', '설정', '', '계정 연결: ' + email + ' → ' + (name || '(풀기)')]).catch(function () {}) })
+    })
   }
 
   // ---------- 채팅 ----------
@@ -2139,12 +2161,15 @@
   function usersBox() {
     var box = $('#setUsers'); if (!box) return
     var body = $('#usersBody', box)
-    drive('files/' + sheetId() + '/permissions?supportsAllDrives=true&fields=permissions(id,type,emailAddress,role,displayName)').then(function (j) {
+    Promise.all([drive('files/' + sheetId() + '/permissions?supportsAllDrives=true&fields=permissions(id,type,emailAddress,role,displayName)'), readTab('설정').then(function (t) { return t.rows }, function () { return [] }), loadLists()]).then(function (all) {
+      var j = all[0], SR = all[1], names = staff(all[2] || {}, '이슈')
       var P = (j.permissions || []).slice().sort(function (a, b) { return (a.role === 'owner' ? 0 : 1) - (b.role === 'owner' ? 0 : 1) || String(a.displayName || a.emailAddress).localeCompare(String(b.displayName || b.emailAddress)) })
-      body.innerHTML = '<div class="tw"><table class="tbl"><tr><th>이름</th><th>계정</th><th>권한</th><th></th></tr>' + P.map(function (p) {
+      body.innerHTML = '<div class="tw"><table class="tbl"><tr><th>이름</th><th>계정</th><th>권한</th><th>영업 · CS 인력</th><th></th></tr>' + P.map(function (p) {
+        var cur = p.type === 'user' ? linkedName(SR, p.emailAddress) : '', opts = names.indexOf(cur) < 0 && cur ? [cur].concat(names) : names
+        var link = p.type !== 'user' ? '' : '<select class="ulink" data-em="' + esc(p.emailAddress) + '"><option value="">' + (cur ? '연결 풀기' : '— 연결 안 됨 —') + '</option>' + opts.map(function (n) { return '<option' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>' }).join('') + '</select>'
         var me = auth.me && p.emailAddress === auth.me.email
         var who = p.type === 'anyone' ? '링크가 있는 모든 사람' : p.type === 'domain' ? '도메인 전체' : (p.displayName || '')
-        return '<tr><td>' + esc(who) + (me ? ' <small class="muted">(나)</small>' : '') + '</td><td>' + esc(p.emailAddress || '') + '</td><td>' + esc(ROLE[p.role] || p.role) + '</td><td>' +
+        return '<tr><td>' + esc(who) + (me ? ' <small class="muted">(나)</small>' : '') + '</td><td>' + esc(p.emailAddress || '') + '</td><td>' + esc(ROLE[p.role] || p.role) + '</td><td>' + link + '</td><td>' +
           (p.role !== 'owner' && !me && p.type === 'user' ? '<button class="mini danger" data-unshare="' + esc(p.id) + '" data-em="' + esc(p.emailAddress) + '">빼기</button>' : '') + '</td></tr>'
       }).join('') + '</table></div>'
     }, function (e) {
@@ -2183,6 +2208,15 @@
         window.open(shareUrl(), '_blank', 'noopener')
       }).then(function () { $('#uAdd', box).disabled = false })
     }
+    box.addEventListener('change', function (e) {
+      var s = e.target.closest('.ulink'); if (!s) return
+      var em = s.getAttribute('data-em'), nm = s.value
+      s.disabled = true
+      setLink(em, nm).then(function () {
+        toast(nm ? em + ' → ' + nm + ' 연결했어요' : em + ' 연결을 풀었어요')
+        if (auth.me.email.toLowerCase() === em.toLowerCase()) linkMe().then(function () { shell(); go('set') }); else usersBox()
+      }, function (e2) { s.disabled = false; if (e2.message !== 'auth') toast('저장하지 못했어요 — ' + e2.message) })
+    })
     box.addEventListener('click', function (e) {
       var u = e.target.closest('[data-unshare]'); if (!u) return
       var em = u.getAttribute('data-em')
@@ -2204,7 +2238,7 @@
       var st = d['단계'].rows.slice().sort(function (a, b) { return Number(a['순서']) - Number(b['순서']) })
       var views = VIEWS.filter(function (v) { return v[0] !== 'set' })
       var h = '<div class="setp">' +
-        '<section class="sbox" id="setUsers"><h3>사용자(계정) 등록</h3><p class="hint">AI Agent 는 영업 관리 시트를 공유받은 Google 계정만 들어올 수 있어요. 여기서 이메일을 등록하면 그 계정에 시트(와 회의록 · 음성 폴더)가 공유되고, 그 계정으로 앱에 로그인할 수 있어요. 「편집」은 앱에서 고치기 · 지우기까지, 「보기만」은 읽기만 돼요.</p>' +
+        '<section class="sbox" id="setUsers"><h3>사용자(계정) 등록</h3><p class="hint">AI Agent 는 영업 관리 시트를 공유받은 Google 계정만 들어올 수 있어요. 여기서 이메일을 등록하면 그 계정에 시트(와 회의록 · 음성 폴더)가 공유되고, 그 계정으로 앱에 로그인할 수 있어요. 「편집」은 앱에서 고치기 · 지우기까지, 「보기만」은 읽기만 돼요. 「영업 · CS 인력」 에서 계정마다 「목록」 의 이름을 골라 두면, 그 계정으로 로그인했을 때 앱 안 이름(채팅 질문자 · 내 일정 · 기록 담당)이 그 이름으로 맞춰져요.</p>' +
           '<div class="addline" style="max-width:640px;flex-wrap:wrap"><input id="uEmail" type="email" placeholder="name@gmail.com" autocomplete="off" style="min-width:220px"><select id="uRole"><option value="writer">편집 — 앱에서 고치기 가능</option><option value="reader">보기만</option></select><button class="primary" id="uAdd">계정 등록</button></div>' +
           '<label class="chk"><input type="checkbox" id="uMail"> 구글 안내 메일 보내기</label>' +
           '<div class="row" style="justify-content:flex-start;gap:6px"><button id="uOpen">시트 공유 화면 열기</button><button id="uCopy">앱 주소 복사</button></div>' +
@@ -2401,6 +2435,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
