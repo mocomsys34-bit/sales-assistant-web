@@ -336,9 +336,7 @@
     }
     main.innerHTML = chatRows.map(function (r) {
       var mine = r['질문자'] === auth.me.name
-      var al = String(r['첨부'] || '').split(/\s+/).filter(Boolean)
-      var att = al.length > 1 ? al.map(function (u, k) { return '<a class="att" href="' + esc(u) + '" target="_blank" rel="noopener">📎 파일 ' + (k + 1) + '</a>' }).join(' ')
-        : al.length ? '<a class="att" href="' + esc(al[0]) + '" target="_blank" rel="noopener">' + KIND[fileKind(r['질문'])].icon + ' ' + KIND[fileKind(r['질문'])].label + '</a>' : ''
+      var att = fileChips(r)
       var st = status(r)
       var ans = st ? '<div class="bubble a pending"><span class="dot"></span>' + st + '</div>'
         : '<div class="bubble a' + (r['상태'] === '오류' ? ' error' : '') + '">' + fmtAnswer(r['답변']) +
@@ -410,6 +408,17 @@
     if (names.length === 1) { var Kf = KIND[fileKind(names[0])]; return Kf.tag + (text ? text + ' · ' : '') + (Kf.tag ? names[0] : (text ? '' : '회의 녹음 · ') + names[0]) }
     return '[파일 ' + names.length + '개] ' + (text ? text + ' · ' : '') + names.join(', ')
   }
+  // 첨부 칸 읽기 — 「이름 | 링크」 줄들(새 방식) 또는 링크만(예전 한 파일)
+  function attList(v) {
+    return String(v || '').split(/\n+/).map(function (l) { l = l.trim(); var m = /^(.*?)\s*\|\s*(https?:\/\/\S+)$/.exec(l); return m ? { name: m[1], url: m[2] } : /^https?:\/\//.test(l) ? { name: '', url: l } : null }).filter(Boolean)
+  }
+  function fileChips(r) {
+    var al = attList(r['첨부']); if (!al.length) return ''
+    return '<div class="files">' + al.map(function (a) {
+      var k = KIND[fileKind(a.name || r['질문'])]
+      return '<a class="fchip" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="' + esc(a.name || k.label) + '"><span class="fi">' + k.icon + '</span><span class="fn">' + esc(a.name || k.label) + '</span></a>'
+    }).join('') + '</div>'
+  }
   function fileKind(name) {
     var t = String(name || '')
     if (/^\[엑셀\]/.test(t)) return 'excel'
@@ -480,7 +489,8 @@
         })
       }, Promise.resolve())
     }).then(function () {
-      return append('질문', [nowKst(), auth.me.name, fileQuestion(files.map(function (f) { return f.name }), text), '', '', '', auth.me.email, links.join('\n')])
+      // 질문 칸 = 쓴 글 그대로, 첨부 칸 = 「파일 이름 | 링크」 한 줄씩 — 채팅에선 글 아래에 파일 이름 칩으로
+      return append('질문', [nowKst(), auth.me.name, text, '', '', '', auth.me.email, files.map(function (f, k) { return f.name.replace(/\|/g, '/') + ' | ' + links[k] }).join('\n')])
     }).then(function () {
       files.forEach(function (f) { var k = pending.indexOf(f); if (k >= 0) pending.splice(k, 1) })
       sendFiles.busy = false; if (sendB) sendB.disabled = false
@@ -2445,6 +2455,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
