@@ -230,7 +230,7 @@
       '<button class="icon" id="talk" title="말로 묻기 — 누르고 말한 뒤 다시 누르면 글자로 들어가요" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
       '<textarea id="q" rows="1" placeholder="무엇이든 물어보세요"></textarea>' +
       '<button class="primary" id="send">보내기</button>' +
-      '<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.xlsx,.xls,.xlsm,.csv,.txt,.md,.docx,.hwpx,.pdf,image/*,.jpg,.jpeg,.png,.webp" multiple hidden></footer>'
+      '<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.xlsx,.xls,.xlsm,.csv,.txt,.md,.html,.htm,.docx,.hwpx,.pdf,image/*,.jpg,.jpeg,.png,.webp" multiple hidden></footer>'
     $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.getAttribute('data-v')) }
     $('#menuBtn').onclick = function () { $('#menu').hidden = !$('#menu').hidden }
     $('#logout').onclick = signOut
@@ -379,7 +379,7 @@
     if (/^\[문서\]/.test(t)) return 'doc'
     var m = /\.(\w+)$/.exec(t.toLowerCase().trim())
     if (m && /^(xlsx|xls|xlsm|csv)$/.test(m[1])) return 'excel'
-    if (m && /^(txt|md|docx|hwpx|pdf|jpg|jpeg|png|webp|gif|heic)$/.test(m[1])) return 'doc'
+    if (m && /^(txt|md|html|htm|docx|hwpx|pdf|jpg|jpeg|png|webp|gif|heic)$/.test(m[1])) return 'doc'
     return 'audio'
   }
   // 끌어다 놓기 — 채팅 화면에서 파일을 창 어디든 놓으면 📎 와 같이 올리기 창. (다른 화면 · 올리기 창이 떠 있을 땐 무시)
