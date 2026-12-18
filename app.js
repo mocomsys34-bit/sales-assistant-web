@@ -118,7 +118,7 @@
       })
   }
   // 날짜 칸: 시트에는 날짜 값(일련번호, yyyy-mm-dd 표시)으로 쓰고, 서식이 빠져 숫자로 읽히면 'YYYY-MM-DD' 로 되돌린다
-  var DATE_HEAD = /^(계약 시작일|날짜|등록일|수정일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일|단계 변경일|최초 컨택일|완료일)$/
+  var DATE_HEAD = /^(계약 시작일|날짜|등록일|수정일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일|발행일|단계 변경일|최초 컨택일|완료일)$/
   var EPOCH = Date.UTC(1899, 11, 30)
   function fromSerial(h, v) { return DATE_HEAD.test(h) && typeof v === 'number' && v > 0 && v < 80000 ? new Date(EPOCH + Math.round(v) * 864e5).toISOString().slice(0, 10) : v }
   function toSerial(v) {
@@ -869,13 +869,34 @@
     if (k.site) h += '<span class="tag site" title="' + esc(r['검수 · 발행 사이트'] || '') + '">사이트 검수</span>'
     return h
   }
+  // 발행 완료 표시 — 「수금」 탭 상태 = 발행 완료, 발행일 = 오늘. 엑셀(투트랙)은 사람이 색을 칠한다(거꾸로 엑셀 색은 1시간마다 시트로 — tools/xls_paid.py)
+  function doneBox(rs) {
+    if (!rs.length) return ''
+    return '<div class="donebox"><b>발행했으면 눌러 주세요</b> <span class="muted">— 시트 「수금」 상태가 「발행 완료」가 되고 발행일이 남아요</span>' +
+      rs.map(function (r) { return '<div class="drow"><span>' + esc(r['고객명']) + ' · ' + esc(money(r['금액(원)'])) + '</span><button data-done="' + r._row + '">발행 완료</button></div>' }).join('') +
+      (rs.length > 1 ? '<div class="drow"><span></span><button class="primary" data-done="' + rs.map(function (r) { return r._row }).join(',') + '">모두 발행 완료(' + rs.length + '건)</button></div>' : '') + '</div>'
+  }
+  function markIssued(rs, head) {
+    var cs = head.indexOf('상태'), cd = head.indexOf('발행일')
+    if (cs < 0) return Promise.reject(new Error('「수금」 탭에 상태 칸이 없어요'))
+    var data = []
+    rs.forEach(function (r) {
+      data.push({ range: "'수금'!" + colA(cs) + r._row, values: [['발행 완료']] })
+      if (cd >= 0) data.push({ range: "'수금'!" + colA(cd) + r._row, values: [[toSerial(today())]] })
+    })
+    return api('/values:batchUpdate', { method: 'POST', body: { valueInputOption: 'RAW', data: data } }).then(function () {
+      var who = auth.me.name + '(화면)', now = nowKst()
+      return api('/values/' + rng('변경기록', 'A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', body: { values: rs.map(function (r) { return [now, who, '수금', r._row, '고침: 상태 ' + r['상태'] + ' → 발행 완료 · 발행일=' + today() + ' (' + r['고객명'] + ' ' + r['청구 예정일'] + ')'] }) } }).catch(function () {})
+    })
+  }
   function korDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(0, 4) + '년 ' + s.slice(5, 7) + '월 ' + s.slice(8, 10) + '일' : s.slice(0, 4) + '년 ' + s.slice(5, 7) + '월 (날짜 미정)' }
   function billDay(day, all) {
     var xs = all.filter(function (r) { return billTodo(r) && (String(r['청구 예정일']) === day) }).sort(function (a, b) { return String(a['고객명']).localeCompare(String(b['고객명'])) })
     var d = document.createElement('div'); d.className = 'sheet form'
     d.innerHTML = '<div class="card"><div class="fh"><h3>' + esc(korDate(day)) + ' 발행 요청</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div><p class="muted">불러오는 중…</p></div>'
     document.body.appendChild(d)
-    readTab('유지보수').then(function (M) {
+    readMany(['유지보수', '수금']).then(function (D) {
+      var M = D['유지보수'], BH = D['수금'].head
       var pick = function (who) {
         var ms = M.rows.filter(function (m) { return m['고객명'] === who })
         return ms.filter(function (m) { return String(m['발행 방법'] || '').trim() && /^(계약 중|기간 만료|무상)$/.test(m['상태']) })[0] || ms.filter(function (m) { return String(m['발행 방법'] || '').trim() })[0] || ms[0] || {}
@@ -902,8 +923,23 @@
         '<textarea id="billTxt" rows="18" class="billtxt">' + esc(text) + '</textarea>' +
         '<table class="tbl">' + xs.map(function (r) { return '<tr><td>' + esc(r['고객명']) + '</td><td class="wrap">' + esc(r['건명']) + '</td><td class="num">' + esc(Number(r['금액(원)'] || 0).toLocaleString('ko-KR')) + '</td></tr>' }).join('') +
         '<tr class="tot"><td>합계</td><td></td><td class="num">' + total.toLocaleString('ko-KR') + '</td></tr></table>' +
+        doneBox(xs.concat(rev.map(function (p) { return p[0] }))) +
         '<div class="row"><button id="bClose">닫기</button><button class="primary" id="bCopy">문안 복사</button></div>'
-      $('#bClose', d).onclick = function () { d.remove() }
+      var changed = false, close0 = function () { d.remove(); if (changed) showTab('수금') }
+      $('#bClose', d).onclick = close0; d.querySelectorAll('.xbtn').forEach(function (x) { x.onclick = close0 })
+      d.querySelectorAll('[data-done]').forEach(function (b) {
+        b.onclick = function () {
+          var ids = b.getAttribute('data-done').split(',').map(Number), pick2 = all.filter(function (r) { return ids.indexOf(r._row) >= 0 && billTodo(r) })
+          if (!pick2.length) return
+          if (ids.length > 1 && !confirm(pick2.length + '건을 「발행 완료」로 바꿀까요?\n(엑셀에도 색을 칠해 주세요 — 엑셀은 자동으로 바뀌지 않아요)')) return
+          b.disabled = true
+          markIssued(pick2, BH).then(function () {
+            pick2.forEach(function (r) { r['상태'] = '발행 완료'; r['발행일'] = today() })
+            d.querySelectorAll('[data-done]').forEach(function (x) { var ok = x.getAttribute('data-done').split(',').map(Number).every(function (n) { return ids.indexOf(n) >= 0 }); if (ok) { x.disabled = true; x.textContent = '✓ 발행 완료' } })
+            changed = true; toast(pick2.length + '건 발행 완료로 바꿨어요 — 엑셀에도 색을 칠해 주세요'); lists = null
+          }, function (e) { b.disabled = false; if (e.message !== 'auth') toast('바꾸지 못했어요 — ' + e.message) })
+        }
+      })
       $('#bCopy', d).onclick = function () {
         var t = $('#billTxt', d); t.select()
         ;(navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { toast('복사했어요 — 메일 · 메신저에 붙여 넣으세요') }, function () { document.execCommand('copy'); toast('복사했어요') })
@@ -2283,6 +2319,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, doneBox: doneBox, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
