@@ -230,7 +230,7 @@
       '<button class="icon" id="talk" title="말로 묻기 — 누르고 말한 뒤 다시 누르면 글자로 들어가요" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>' +
       '<textarea id="q" rows="1" placeholder="무엇이든 물어보세요"></textarea>' +
       '<button class="primary" id="send">보내기</button>' +
-      '<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.xlsx,.xls,.xlsm,.csv,.txt,.md,.docx,.hwpx,.pdf,image/*,.jpg,.jpeg,.png,.webp" hidden></footer>'
+      '<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.xlsx,.xls,.xlsm,.csv,.txt,.md,.docx,.hwpx,.pdf,image/*,.jpg,.jpeg,.png,.webp" multiple hidden></footer>'
     $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.getAttribute('data-v')) }
     $('#menuBtn').onclick = function () { $('#menu').hidden = !$('#menu').hidden }
     $('#logout').onclick = signOut
@@ -239,7 +239,9 @@
     $('#send').onclick = function () { unlock(); send() }
     $('#mic').onclick = function () { $('#file').click() }
     talkSetup()
-    $('#file').onchange = function () { var f = this.files[0]; this.value = ''; if (f) confirmUpload(f) }
+    $('#file').onchange = function () { var fs = Array.prototype.slice.call(this.files || []); this.value = ''; if (fs.length) confirmUpload(fs) }
+    // 입력창에 붙여 넣기(Ctrl+V) — 캡처 이미지 · 복사한 파일도 올리기 창으로
+    $('#q').addEventListener('paste', function (e) { var fs = Array.prototype.slice.call((e.clipboardData && e.clipboardData.files) || []); if (fs.length) { e.preventDefault(); confirmUpload(fs) } })
     dropSetup()
     var q = $('#q')
     q.oninput = function () { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 140) + 'px' }
@@ -381,7 +383,7 @@
   }
   // 끌어다 놓기 — 채팅 화면에서 파일을 창 어디든 놓으면 📎 와 같이 올리기 창. (다른 화면 · 올리기 창이 떠 있을 땐 무시)
   var dropBound = false
-  function dropOk(e) { return view === 'chat' && !document.querySelector('.sheet') && e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0 }
+  function dropOk(e) { var t = e.dataTransfer && e.dataTransfer.types; return view === 'chat' && !document.querySelector('.sheet') && !!t && (t.contains ? t.contains('Files') : Array.prototype.indexOf.call(t, 'Files') >= 0) }
   function dropSetup() {
     if (dropBound) return; dropBound = true
     var depth = 0, ov = function (on) {
@@ -397,30 +399,44 @@
       e.preventDefault(); depth = 0; ov(false)
       var fs = e.dataTransfer.files
       if (!fs || !fs.length) return
-      if (fs.length > 1) toast('한 번에 한 파일씩 올려요 — 「' + fs[0].name + '」 먼저')
-      confirmUpload(fs[0])
+      confirmUpload(fs)
     })
   }
-  function confirmUpload(file) {
-    var mb = (file.size / 1048576).toFixed(1), K = KIND[fileKind(file.name)]
-    if (/\.hwp$/i.test(file.name)) { toast('한글 .hwp 는 읽지 못해요 — 한글에서 hwpx 나 PDF 로 저장해 올려 주세요.'); return }
+  // 올리기 창 — 파일 여러 개를 한 번에. 메모는 모두에 붙고, 파일마다 「질문」 탭 한 줄(에이전트가 하나씩 읽음)
+  function confirmUpload(files) {
+    files = Array.prototype.slice.call(files.length != null ? files : [files])
+    var hwp = files.filter(function (f) { return /\.hwp$/i.test(f.name) })
+    if (hwp.length) toast('한글 .hwp 는 읽지 못해요 — 한글에서 hwpx 나 PDF 로 저장해 올려 주세요 (' + hwp.map(function (f) { return f.name }).join(', ') + ' 뺌)')
+    files = files.filter(function (f) { return !/\.hwp$/i.test(f.name) && f.size > 0 })
+    if (!files.length) return
+    var one = files.length === 1, K = KIND[fileKind(files[0].name)], mb = function (f) { return (f.size / 1048576).toFixed(1) + 'MB' }
     var d = document.createElement('div')
     d.className = 'sheet'
-    d.innerHTML = '<div class="card"><h3>' + K.title + '</h3><p class="file">' + K.icon + ' ' + esc(file.name) + ' · ' + mb + 'MB</p>' +
-      '<input id="memo" placeholder="' + K.ph + '">' +
-      '<p class="hint">' + K.hint + '</p>' +
+    d.innerHTML = '<div class="card"><h3>' + (one ? K.title : '파일 ' + files.length + '개 올리기') + '</h3>' +
+      files.map(function (f, k) { var Kf = KIND[fileKind(f.name)]; return '<p class="file" data-k="' + k + '">' + Kf.icon + ' ' + esc(f.name) + ' · ' + mb(f) + (one ? '' : ' <span class="muted">' + Kf.label + '</span>') + '</p>' }).join('') +
+      '<input id="memo" placeholder="' + (one ? K.ph : '메모(선택, 모든 파일에) — 예: 미르화학 계약 서류, 고객 등록해 줘') + '">' +
+      '<p class="hint">' + (one ? K.hint : '파일마다 따로 읽고 각각 답이 달려요. 회의 녹음 · 회의록은 회의록으로, 견적서 · 발주서 · 계약서 · 명함은 고객 · 계약으로, 실적 엑셀은 실적과 비교해 처리해요.') + '</p>' +
       '<div class="row"><button id="cancelUp">취소</button><button class="primary" id="doUp">올리기</button></div><div class="bar" hidden><i></i></div></div>'
     document.body.appendChild(d)
     $('#cancelUp', d).onclick = function () { d.remove() }
+    $('#memo', d).focus()
+    $('#memo', d).onkeydown = function (e) { if (e.key === 'Enter' && !e.isComposing) $('#doUp', d).click() }
     $('#doUp', d).onclick = function () {
       $('#doUp', d).disabled = true; $('#cancelUp', d).disabled = true; $('.bar', d).hidden = false
-      var memo = $('#memo', d).value.trim()
+      var memo = $('#memo', d).value.trim(), done = 0, total = files.reduce(function (a, f) { return a + f.size }, 0) || 1, sent = 0
       folderId().then(function (fid) {
-        return upload(file, fid, function (p) { $('.bar i', d).style.width = Math.round(p * 100) + '%' })
-      }).then(function (f) {
-        return append('질문', [nowKst(), auth.me.name, K.tag + (memo ? memo + ' · ' : '') + (K.tag ? file.name : (memo ? '' : '회의 녹음 · ' + file.name)), '', '', '', auth.me.email, 'https://drive.google.com/file/d/' + f.id + '/view'])
-      }).then(function () { d.remove(); toast(K.tag ? '올렸어요 — 읽고 나면 답이 달립니다.' : '올렸어요 — 받아쓰기가 끝나면 답이 달립니다.'); refreshChat() },
-        function (e) { d.remove(); if (e.message !== 'auth') toast('올리지 못했어요 — ' + e.message) })
+        return files.reduce(function (p, f, k) {
+          return p.then(function () {
+            var Kf = KIND[fileKind(f.name)]
+            return upload(f, fid, function (x) { $('.bar i', d).style.width = Math.round((sent + x * f.size) / total * 100) + '%' }).then(function (u) {
+              sent += f.size; done++
+              var pf = d.querySelector('[data-k="' + k + '"]'); if (pf) pf.innerHTML = '✓ ' + pf.innerHTML
+              return append('질문', [nowKst(), auth.me.name, Kf.tag + (memo ? memo + ' · ' : '') + (Kf.tag ? f.name : (memo ? '' : '회의 녹음 · ' + f.name)), '', '', '', auth.me.email, 'https://drive.google.com/file/d/' + u.id + '/view'])
+            })
+          })
+        }, Promise.resolve())
+      }).then(function () { d.remove(); toast(one ? (K.tag ? '올렸어요 — 읽고 나면 답이 달립니다.' : '올렸어요 — 받아쓰기가 끝나면 답이 달립니다.') : files.length + '개 올렸어요 — 하나씩 읽고 각각 답이 달립니다.'); refreshChat() },
+        function (e) { d.remove(); if (done) refreshChat(); if (e.message !== 'auth') toast((done ? done + '개는 올렸고 ' : '') + '올리지 못했어요 — ' + e.message) })
     }
   }
   function folderId() {
@@ -2353,6 +2369,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, setView: function (v) { view = v }, doneBox: doneBox, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, setView: function (v) { view = v }, doneBox: doneBox, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
