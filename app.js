@@ -669,7 +669,7 @@
           if (!$('#past').checked) xs = xs.filter(function (r) { return String(r['날짜']) >= today() })
         }
         if (tab === '유지보수' && mMode === 'fc') { $('#sum').innerHTML = ''; if (fcB === undefined) { $('#cards').innerHTML = '<p class="muted">불러오는 중…</p>'; readTab('손익').then(function (p) { fcB = fcBase(p.rows); draw() }, function () { fcB = null; draw() }); return } var ow0 = $('#mown') && $('#mown').value; $('#cards').innerHTML = fcView(ow0 ? rows.filter(function (r) { return (r._own || '담당 없음') === ow0 }) : rows, fcB); return }
-        if (tab === '수금' && billMode === 'cal') { $('#sum').innerHTML = billSum(xs); $('#cards').innerHTML = billGrid(xs); return }
+        if (tab === '수금' && billMode === 'cal') { if ($('#undone').checked) xs = xs.filter(billOpen); $('#sum').innerHTML = billSum(xs); $('#cards').innerHTML = billGrid(xs); return }  // (「발행 전만」 은 달력 · 목록 똑같이)
         if (tab === '수금') {
           var m = $('#month').value
           if (m) xs = xs.filter(function (r) { return String(r['청구 예정일']).slice(0, 7) === m })
@@ -728,7 +728,7 @@
         if (tab === '유지보수') sum = xs.length + '건 · 연 ' + money(sumOf(xs, '금액(원/년)')) + ' <span class="muted">· 만료 임박 ' + xs.filter(function (r) { return r._s === '만료 임박' }).length + '건 · 기간 만료 ' + xs.filter(function (r) { return r._s === '기간 만료' }).length + '건</span>'
         if (tab === '수금') {
           var done = xs.filter(function (r) { return r['상태'] === '발행 완료' || r['상태'] === '수금 완료' })
-          var todo = xs.filter(function (r) { return !(r['상태'] === '발행 완료' || r['상태'] === '수금 완료' || r['상태'] === '계약 시작 전') })
+          var todo = xs.filter(billOpen)
           sum = xs.length + '건 · ' + money(sumOf(xs, '금액(원)')) + ' <span class="muted">· 발행 완료 ' + money(sumOf(done, '금액(원)')) + ' · 발행 전 ' + money(sumOf(todo, '금액(원)')) + '</span>'
           if ($('#undone').checked) xs = todo
         }
@@ -846,6 +846,8 @@
   // ---------- 계산서 발행 달력 — 발행 전 계산서를 날짜마다, 날짜를 누르면 경영팀에 보낼 「발행 요청」 문안 ----------
   var billMode = localStorage.getItem('sa.billMode2') || 'cal'  // 달력 먼저(v25)
   var mMode = localStorage.getItem('sa.mMode') || 'list', fcRate = Number(localStorage.getItem('sa.fcRate')) || 12, fcYear = '', fcB
+  // 「발행 전만」 — 발행 · 수금 끝난 것과 계약 시작 전인 것을 뺀 나머지(달력 · 목록 같은 기준)
+  function billOpen(r) { return !(r['상태'] === '발행 완료' || r['상태'] === '수금 완료' || r['상태'] === '계약 시작 전') }
   function billTodo(r) { return r['상태'] === '발행 전' || r['상태'] === '청구 전' }
   function billSum(xs) {
     var up = xs.filter(function (r) { return billTodo(r) && String(r['청구 예정일']) >= today() }), late = xs.filter(function (r) { return billTodo(r) && String(r['청구 예정일']).length === 10 && String(r['청구 예정일']) < today() })
@@ -2398,6 +2400,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
