@@ -826,9 +826,18 @@
   }
   // 품명의 「N월분」 · 「N분기」 · 「N차분」 · 연도를 이번 계산서에 맞춘다. 회차 칸의 (12월분) · (4분기) · (12) 표기가 먼저,
   // 없으면 메모에 적힌 예전 발행 날짜(ref)와 품명의 차이를 그대로 옮긴다(예: 9월 30일 발행 = 3분기 → 12월 31일 발행 = 4분기)
-  function billItem(name, r, ref) {
+  // 회차 번호 — 회차 칸의 (12) · (12회차), 또는 메모 속 「11회차 발행 필요」
+  function seqOf(q) { var x = /\((\d{1,2})\s*(?:회?차)?\)/.exec(q) || /(\d{1,2})\s*회?차\s*발행\s*필요/.exec(q); return x ? Number(x[1]) : 0 }
+  // 회차 칸에 번호가 없으면 같은 고객 · 건명의 앞 계산서 번호 + 1
+  function seqNext(r, all) {
+    var n = seqOf(String(r['회차'] || '')); if (n) return n
+    var d = String(r['청구 예정일']), mx = 0
+    ;(all || []).forEach(function (x) { if (x !== r && x['고객명'] === r['고객명'] && x['건명'] === r['건명'] && String(x['청구 예정일']) < d) mx = Math.max(mx, seqOf(String(x['회차'] || ''))) })
+    return mx ? mx + 1 : 0
+  }
+  function billItem(name, r, ref, seq) {
     var due = String(r['청구 예정일']), q = String(r['회차'] || ''), mo = Number(due.slice(5, 7)) || 0, yr = Number(due.slice(0, 4))
-    var mm = /\([^)]*?(\d{1,2})월분/.exec(q), qq = /\([^)]*?(\d)분기/.exec(q), nn = /\((\d{1,2})(?:차)?\)/.exec(q), out = String(name || ''), warn = []
+    var mm = /\([^)]*?(\d{1,2})월분/.exec(q), qq = /\([^)]*?(\d)분기/.exec(q), n0 = seqOf(q) || seq || 0, out = String(name || ''), warn = []
     var wrap = function (x, n) { return ((x - 1) % n + n) % n + 1 }
     var svcMo = mm ? Number(mm[1]) : mo, svcYr = mm && Number(mm[1]) > mo ? yr - 1 : yr
     var mt = /(\d{1,2})(\s*)월분/.exec(out) || /(\d{1,2})월(\s*유지보수)/.exec(out) || /(\d{1,2})월(\s*(?:$|\)))/.exec(out)
@@ -841,8 +850,8 @@
       var nq = qq ? Number(qq[1]) : ref && ref.m ? wrap(Math.ceil(mo / 3) + Number(qt[1]) - Math.ceil(ref.m / 3), 4) : 0
       if (nq) out = out.replace(qt[0], nq + '분기'); else warn.push('분기 표기 확인')
     }
-    var ct = /(\d+)(\s*)차분/.exec(out)
-    if (ct) { if (nn) out = out.replace(ct[0], nn[1] + ct[2] + '차분'); else warn.push('차수(○차분) 확인') }
+    var ct = /(\d+)(\s*)(차분|회차)/.exec(out)
+    if (ct) { if (n0) out = out.replace(ct[0], n0 + ct[2] + ct[3]); else warn.push('차수(○' + ct[3] + ') 확인') }
     if (/20\d\d년/.test(out) && !/\d\d-\d\d년/.test(out)) out = out.replace(/20\d\d년/, svcYr + '년')
     if (!out) warn.push('품명 없음 — 직접 적어 주세요')
     return { text: out, warn: warn }
@@ -874,7 +883,7 @@
       var total = 0, warns = [], rev = [], site = []
       xs = xs.filter(function (r) { var m = pick(r['고객명']), k = billKind(m); if (k.site) site.push([r, m]); if (k.rev) { rev.push([r, m]); return false } return true })
       var blocks = xs.map(function (r) {
-        var m = pick(r['고객명']), k = (/· (\d+)\)/.exec(String(r['건명'])) || [])[1] || '1', inf = billInfo(m['발행 방법'], k), it = billItem(inf['품명'], r, inf.ref)
+        var m = pick(r['고객명']), k = (/· (\d+)\)/.exec(String(r['건명'])) || [])[1] || '1', inf = billInfo(m['발행 방법'], k), it = billItem(inf['품명'], r, inf.ref, seqNext(r, all))
         if (!inf.form && String(m['발행 방법'] || '').trim()) { it = { text: r['고객명'] + ' Mpower 유지보수 ' + Number(String(r['청구 예정일']).slice(5, 7)) + '월분', warn: ['발행 방법이 양식이 아님(포털 · 역발행 등) — 비고 확인'] } }
         var amt = Number(r['금액(원)']) || 0; total += amt
         var who = inf['계약사'] || m['계약사'] || r['고객명'], tel = inf['담당자'] || m['계산서 메일'] || ''
@@ -2274,6 +2283,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
