@@ -756,7 +756,7 @@
           var plan = xs = xs.filter(function (r) { return (!oy || String(r['사업연도']) === oy) && (!ow || r['담당 영업'] === ow) })
           xs = xs.filter(function (r) { return os === 'open' ? OPEN.indexOf(r['단계']) >= 0 : !os || r['단계'] === os })
         }
-        if (tab === '계약') { var ks = $('#kst').value; if (ks) xs = xs.filter(function (r) { return r._s === '납품 중' && (ks !== 'late' || r._late) }) }
+        if (tab === '계약') { var ks = $('#kst').value; if (ks) xs = xs.filter(function (r) { return r._s === '납품 중' && (ks === 'late' ? r._late : !r._late) })  // (구축 중 = 아직 계약 기간 · 검수 지연 = 종료일 지남 — 따로) }
         if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs }) }
         if (tab === '유지보수' || tab === '고객') {
           var ms = $('#mst').value, mstat = function (r) { return tab === '고객' ? r._m : (r._s || r['상태'] || '미계약') }
@@ -1690,15 +1690,14 @@
       '신규여부': mine.length ? '기존' : '신규', '메모': '영업기회 ' + row + '행에서 계약으로' + (o['사업연도'] ? ' · 사업연도 ' + o['사업연도'] : '') + ' — 계약일 · 검수일 · 무상 종료일은 날인 · 검수 뒤 채움' }
   }
   // 계약 줄에 납품 · 구축 중 표시 — 그 계약의 유지보수 줄이 「납품 중」(검수 전)이거나 무상이 아직 시작 전이면
-  var DLV_FROM = '2026-01-01'
   function markDlv(contracts, maints) {
     var by = {}; (maints || []).forEach(function (x) { if (x._s === '납품 중') (by[x['고객명']] = by[x['고객명']] || []).push(x) })
     ;(contracts || []).forEach(function (k) {
       var ms = by[k['고객명']] || [], hit = ms.filter(function (x) { return String(x['유지보수 계약명'] || '') === (k['계약명'] || '') + ' — 무상' })[0]
       // 검수일이 비어 있으면: 계약 종료일 전(계약 기간 · 시작 전 포함) = 구축 중, 종료일이 지났으면 = 검수 지연. 「검수일 입력」 을 해야 빠진다.
-      // (그 전 계약은 옛 엑셀이라 검수일이 비어 있어도 끝난 것으로 본다)
+
       var e = String(k['계약 종료일'] || '').slice(0, 10)
-      if (!hit && !(!String(k['검수일'] || '').trim() && /^\d{4}-\d{2}-\d{2}$/.test(e) && e >= DLV_FROM)) return
+      if (!hit && !(!String(k['검수일'] || '').trim() && /^\d{4}-\d{2}-\d{2}$/.test(e) )) return
       k._s = '납품 중'; k._late = !k['검수일'] && /^\d{4}-\d{2}-\d{2}/.test(String(k['계약 종료일'] || '')) && String(k['계약 종료일']).slice(0, 10) < today()
     })
     return contracts
