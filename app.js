@@ -1017,6 +1017,21 @@
       })
     }
   }
+  // 문안의 날짜 = 원래 발행 예정일(「발행일 기준」 — 「20」 · 「말일」). 발행(요청)은 주말 · 공휴일이면 다음 평일(청구 예정일)이지만,
+  // 계산서에 적는 날짜는 원래 날. 기준이 없는 줄(사람이 날짜를 정한 줄)은 청구 예정일 그대로
+  function billOrigDate(r) {
+    var d = String(r['청구 예정일'] || '').slice(0, 10), b = String(r['발행일 기준'] || '').trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !b) return d
+    var y = +d.slice(0, 4), m = +d.slice(5, 7)
+    var at = function (y2, m2) {
+      var last = new Date(y2, m2, 0).getDate(), n = /말일|월말/.test(b) ? last : /^\d{1,2}$/.test(b) ? Math.min(+b, last) : 0
+      return n ? y2 + '-' + ('0' + m2).slice(-2) + '-' + ('0' + n).slice(-2) : ''
+    }
+    var c = at(y, m)
+    if (!c) return d
+    if (c > d) c = m === 1 ? at(y - 1, 12) : at(y, m - 1)  // (기준 날이 앞달 말에 있고 다음 평일이 이번 달로 넘어온 경우)
+    return c || d
+  }
   function korDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(0, 4) + '년 ' + s.slice(5, 7) + '월 ' + s.slice(8, 10) + '일' : s.slice(0, 4) + '년 ' + s.slice(5, 7) + '월 (날짜 미정)' }
   function billDay(day, all) {
     var xs = all.filter(function (r) { return billTodo(r) && (String(r['청구 예정일']) === day) }).sort(function (a, b) { return String(a['고객명']).localeCompare(String(b['고객명'])) })
@@ -1040,7 +1055,7 @@
         if (!tel) warns.push(r['고객명'] + ': 담당자 없음')
         it.warn.forEach(function (w) { warns.push(r['고객명'] + ': ' + w) })
         var extra = billKind(m).site ? '\n비   고 : 사이트 검수 먼저 — ' + String(m['검수 · 발행 사이트'] || '').split(' — ')[0] : !inf.form && String(m['발행 방법'] || '').trim() ? '\n비   고 : ' + String(m['발행 방법']).split(/\r?\n/).filter(function (x) { return x.trim() })[0] : (inf.etc || []).join(' ').indexOf('역발행') >= 0 ? '\n비   고 : 역발행' : ''
-        return '계약사 : ' + who + '\n날   짜 : ' + korDate(String(r['청구 예정일'])) + '\n금   액 : ' + amt.toLocaleString('ko-KR') + '원(VAT별도)\n품   명 : ' + (it.text || r['고객명'] + ' 유지보수') + '\n담당자 : ' + tel + extra
+        return '계약사 : ' + who + '\n날   짜 : ' + korDate(billOrigDate(r)) + '\n금   액 : ' + amt.toLocaleString('ko-KR') + '원(VAT별도)\n품   명 : ' + (it.text || r['고객명'] + ' 유지보수') + '\n담당자 : ' + tel + extra
       })
       var text = 'Mpower 유지보수 세금계산서 발행 요청 드립니다.\n\n' + blocks.join('\n\n')
       d.querySelector('.card').innerHTML = '<div class="fh"><h3>' + esc(korDate(day)) + ' 발행 요청 — ' + xs.length + '건 · ' + esc(money(total)) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
@@ -2459,6 +2474,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
