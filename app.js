@@ -934,7 +934,7 @@
       if (BK.계약사.test(k)) cur['계약사'] = k === '공급받는자' ? v.split('/')[0].trim() : v
       else if (BK.품명.test(k)) cur['품명'] = cur['품명'] || v
       else if (BK.담당자.test(k)) cur['담당자'] = cur['담당자'] ? cur['담당자'] + ' / ' + v : v
-      else if (BK.날짜.test(k)) { var d = /(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월/.exec(v) || /(\d{4})[.\-](\d{1,2})/.exec(v); if (d) cur.ref = { y: Number(d[1]) || 0, m: Number(d[2]) } }
+      else if (BK.날짜.test(k)) { var d = /(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월/.exec(v) || /(\d{4})[.\-](\d{1,2})/.exec(v); if (d) cur.ref = { y: Number(d[1]) || 0, m: Number(d[2]), lag: /전월분|익월\s*발행/.test(v) ? 1 : 0 } }
       else if (!/^(금액|검수금액)$/.test(k)) cur.etc.push(line.trim())
     })
     var b = blocks.filter(function (x) { return x.n === key && (x['계약사'] || x['품명']) })[0] || blocks.filter(function (x) { return x['계약사'] || x['품명'] })[0] || blocks[0] || { etc: [] }
@@ -956,17 +956,33 @@
     var due = String(r['청구 예정일']), q = String(r['회차'] || ''), mo = Number(due.slice(5, 7)) || 0, yr = Number(due.slice(0, 4))
     var mm = /\([^)]*?(\d{1,2})월분/.exec(q), qq = /\([^)]*?(\d)분기/.exec(q), n0 = seqOf(q) || seq || 0, out = String(name || ''), warn = []
     var wrap = function (x, n) { return ((x - 1) % n + n) % n + 1 }
-    var svcMo = mm ? Number(mm[1]) : mo, svcYr = mm && Number(mm[1]) > mo ? yr - 1 : yr
-    var mt = /(\d{1,2})(\s*)월분/.exec(out) || /(\d{1,2})월(\s*유지보수)/.exec(out) || /(\d{1,2})월(\s*(?:$|\)))/.exec(out)
-    if (mt) {
-      if (!mm && ref && ref.m) { svcMo = wrap(mo + Number(mt[1]) - ref.m, 12); if (svcMo > mo) svcYr = yr - 1 }
-      out = out.replace(mt[0], svcMo + mt[0].slice(mt[1].length))
-    }
+    // 몇 월분인지(2026-12-21 바꿈 — 메모 속 예전 발행 견본으로 달을 옮기면 틀리는 곳이 많아서):
+    //   ① 회차 칸 괄호의 달(「(12월분)」 · 「(11월, 12월 분)」, 날짜 「12월 15일」 은 빼고) ② 메모 날짜 줄에 「전월분」 · 「익월 발행」 이면 앞달
+    //   ③ 그 밖엔 청구 달(엑셀 「세금계산서 발행 계획」 의 그 달 칸). 예전 견본대로면 다른 달이 나오는 곳은 바꾸지 않고 「확인」 경고만
+    var paren = (/\(([^)]*)\)/.exec(q) || [])[1] || ''
+    var mlist = (paren.replace(/(\d{1,2})\s*월\s*\d{1,2}\s*일/g, '').replace(/20\d\d\s*년/g, '').match(/(\d{1,2})\s*월/g) || []).map(function (x) { return Number(x.replace(/\D/g, '')) })
+      .filter(function (x, i, xs) { return x >= 1 && x <= 12 && xs.indexOf(x) === i })
+    //   (②-1 발행일이 그달 1~5일이면 앞달분 — 「익월 초 발행」. 발행일 기준 칸, 없으면 청구 예정일의 날)
+    var bday = /^\d{1,2}$/.test(String(r['발행일 기준'] || '').trim()) ? Number(r['발행일 기준']) : Number(due.slice(8, 10)) || 0
+    var early = bday >= 1 && bday <= 5
+    var svcMo = mlist.length ? mlist[mlist.length - 1] : mm ? Number(mm[1]) : (ref && ref.lag) || early ? wrap(mo - 1, 12) : mo, svcYr = svcMo > mo ? yr - 1 : yr
     var qt = /(\d)분기/.exec(out)
-    if (qt) {
-      var nq = qq ? Number(qq[1]) : ref && ref.m ? wrap(Math.ceil(mo / 3) + Number(qt[1]) - Math.ceil(ref.m / 3), 4) : 0
-      if (nq) out = out.replace(qt[0], nq + '분기'); else warn.push('분기 표기 확인')
-    }
+    var grp = /(\d{1,2})(\s*월?\s*)([,~\-·]\s*)(\d{1,2})(\s*월)/.exec(out)
+    var mt = /(\d{1,2})(\s*)월분/.exec(out) || /(\d{1,2})월(\s*유지보수)/.exec(out) || /(\d{1,2})월(\s*(?:$|\)))/.exec(out)
+    if (qt && (grp || mt)) warn.push('분기 품명 속 달 표기 확인')
+    else if (grp) {  // 여러 달 묶음(「1,2월」 · 「1~3월」) — 묶음 전체를 이번 달들로
+      var span = wrap(Number(grp[4]) - Number(grp[1]) + 1, 12), last = svcMo, first = mlist.length >= 2 ? mlist[0] : wrap(last - span + 1, 12)
+      out = out.replace(grp[0], first + grp[2].replace(/\s+$/, '') + grp[3] + last + grp[5])
+    } else if (mt) {
+      if (!mlist.length && !mm && ref && ref.m && !ref.lag && !early) {
+        var guess = wrap(mo + Number(mt[1]) - ref.m, 12)
+        if (guess !== svcMo) warn.push('달 확인 — 청구 달 기준 ' + svcMo + '월분으로 적음(메모의 예전 발행 견본대로면 ' + guess + '월분)')
+      }
+      out = out.replace(mt[0], svcMo + mt[0].slice(mt[1].length))
+    } else if (mlist.length || mm) out = out.replace(/\s*$/, ' ' + (mlist.length >= 2 ? mlist.join(',') + '월분' : svcMo + '월분'))  // (품명에 달이 없는데 회차에 달이 적힌 경우)
+    var nq = qq ? Number(qq[1]) : qt && ref && ref.m ? wrap(Math.ceil(mo / 3) + Number(qt[1]) - Math.ceil(ref.m / 3), 4) : qt ? Math.ceil(mo / 3) : 0
+    if (qt) out = out.replace(qt[0], nq + '분기')
+    else if (qq) out = out.replace(/\s*$/, ' ' + nq + '분기')  // (품명에 분기가 없는데 회차가 「(4분기)」 — 분기를 붙인다)
     var ct = /(\d+)(\s*)(차분|회차)/.exec(out)
     if (ct) { if (n0) out = out.replace(ct[0], n0 + ct[2] + ct[3]); else warn.push('차수(○' + ct[3] + ') 확인') }
     if (/20\d\d년/.test(out) && !/\d\d-\d\d년/.test(out)) out = out.replace(/20\d\d년/, svcYr + '년')
