@@ -628,7 +628,7 @@
   function sumOf(xs, k) { return xs.reduce(function (s, r) { return s + (Number(r[k]) || 0) }, 0) }
   // 탭마다 고른 필터 · 찾기 · 스크롤을 기억한다(고치기 · 지우기 뒤 다시 그려도, 다른 탭에 갔다 와도 그대로)
   var FST = {}, curTab = ''
-  var KEEP = '#find, .tools select, .tools input[type=checkbox], .filters select, .filters input[type=checkbox]'
+  var KEEP = '#find, .tools select, .tools input[type=checkbox], .filters select, .filters input[type=checkbox], .filters input[type=date]'
   function keepState(tab) {
     var m = $('#main'); if (!m || curTab !== tab) return
     var v = {}; Array.prototype.forEach.call(m.querySelectorAll(KEEP), function (el) { if (el.id) v[el.id] = el.type === 'checkbox' ? el.checked : el.value })
@@ -700,6 +700,11 @@
         extra += '<div class="filters"><select id="mown"><option value="">담당 영업 전체</option>' + Object.keys(oc).sort(function (a, b) { return a === '담당 없음' ? 1 : b === '담당 없음' ? -1 : a < b ? -1 : 1 }).map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + oc[k] + ')</option>' }).join('') + '</select></div>' }
       if (tab === '유지보수' || tab === '고객') extra += '<div class="filters"><select id="mst"><option value="">' + (tab === '고객' ? '고객 전체(구매 전 빼고)' : '전체') + '</option>' +
         MORDER.filter(function (s) { return tab !== '고객' || s !== '해지(이전 계약)' }).map(function (s) { return '<option value="' + esc(s) + '">' + (tab === '고객' ? '유지보수 · ' : '') + esc(mlabel(s)) + (s === '만료 임박' ? ' (60일 안에 끝남)' : s === '기간 만료' ? ' (끝났는데 갱신 안 됨)' : '') + '</option>' }).join('') + (tab === '고객' ? '<option value="구매 전">구매 전 — 영업기회만 (아직 고객 아님)</option><option value="_all">모두(구매 전 포함)</option>' : '') + '</select></div>'
+      if (tab === '계약' || tab === '유지보수') {
+        var pc0 = {}; rows.forEach(function (r) { prodGroups(r, tab).forEach(function (g) { pc0[g] = (pc0[g] || 0) + 1 }) })
+        extra += '<div class="filters"><select id="pgrp"><option value="">제품 전체</option>' + PGROUPS.map(function (x) { return x[0] }).concat(['제품 미분류']).filter(function (g) { return pc0[g] }).map(function (g) { return '<option value="' + esc(g) + '">' + esc(g) + ' (' + pc0[g] + ')</option>' }).join('') + '</select>' +
+          '<label class="per">' + (tab === '계약' ? '계약일' : '기간') + ' <input type="date" id="pfrom" min="1900-01-01" max="2099-12-31"> ~ <input type="date" id="pto" min="1900-01-01" max="2099-12-31"></label></div>'
+      }
       extra = extra.replace(/<select\b[\s\S]*?<\/select>/g, function (s) { return '<span class="selw">' + s + '</span>' })
       var top = tab === '회의록' ? '<p class="hint">회의 녹음을 채팅의 📎 단추로 올리면 영업 비서가 받아써서 이 탭에 회의록을 남기고, 고객 · 이슈 · 영업기회도 등록합니다. 녹음 없이 적을 때는 「＋ 회의록 등록」.</p>' : ''
       main.innerHTML = top + '<div class="list"><div class="tools"><input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra +
@@ -757,6 +762,7 @@
           else if (ms && ms !== '_all') xs = xs.filter(function (r) { return mstat(r) === ms })
           if (tab === '유지보수' && $('#mown') && $('#mown').value) { var ow = $('#mown').value; xs = xs.filter(function (r) { return (r._own || '담당 없음') === ow }) }
         }
+        if ((tab === '계약' || tab === '유지보수') && $('#pgrp')) xs = xs.filter(function (r) { return inPeriod(r, tab, $('#pfrom').value, $('#pto').value) && (!$('#pgrp').value || prodGroups(r, tab).indexOf($('#pgrp').value) >= 0) })
         shown = xs
         var sum = xs.length + '건'
         if (tab === '영업기회') {
@@ -1713,6 +1719,49 @@
       return lists
     }, function () { lists = { '고객': [] }; return lists })
   }
+  // 제품 분류 — 「목록」 탭 「제품」 칸의 분류와 같은 이름. 예전에 손으로 적은 값(「보안파일서버V10」 · 「문서중앙화」)도 이름으로 맞춘다.
+  // 제품 칸이 비었거나 숫자(옛 엑셀의 버전 번호 「8」)뿐이면 계약명에서 찾는다
+  var PGROUPS = [['보안파일서버', /SFS|보안파일서버|웹하드|파일서버/i], ['문서중앙화', /Cloud|문서중앙화|클라우드/i], ['망연계 · 자료전송', /EZis|이지스|망연계|망간|자료전송|SFT/i],
+    ['부가 모듈', /S-?Filter|Capsule|Search|\bTC\b|대용량첨부|검출|통합결재/i], ['백업', /백업/], ['외부 전송 · 연계', /B2B|P2P|외부발송|발송시스템|파일전송|게이트/i], ['타사 · 기타', /SECUGIO|EDR|개발|용역|^기타$/i]]
+  function prodGroups(r, tab) {
+    var p = String(r['제품'] || '').trim(), name = String(r[tab === '유지보수' ? '유지보수 계약명' : '계약명'] || '')
+    var hit = function (t) { return PGROUPS.filter(function (g) { return prodSplit(t).some(function (x) { return g[1].test(x) }) }).map(function (g) { return g[0] }) }
+    var gs = /[^\d\s]/.test(p) ? hit(p) : []
+    if (!gs.length) gs = hit(name)
+    return gs.length ? gs : ['제품 미분류']
+  }
+  // 기간 — 계약: 계약일 · 유지보수: 시작일 ~ 종료일이 고른 기간과 겹치면
+  function inPeriod(r, tab, from, to) {
+    if (!from && !to) return true
+    var d = function (x) { x = String(x || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '' }
+    if (tab === '계약') { var k = d(r['계약일']) || d(r['계약 시작일']); return !!k && (!from || k >= from) && (!to || k <= to) }
+    var s0 = d(r['시작일']), e0 = d(r['종료일']); if (!s0 && !e0) return false
+    return (!to || !s0 || s0 <= to) && (!from || !e0 || e0 >= from)
+  }
+  // 제품 고르기 — 시트 「목록」 탭 「제품」 칸(「분류 > 제품」), 여러 개는 「 / 」로 이어 한 칸에 저장(예전 값 꼴 그대로)
+  function prodCatalog(list) {
+    var gs = [], by = {}
+    ;(list || []).forEach(function (x) { x = String(x).trim(); if (!x) return; var m = /^(.*?)\s*>\s*(.+)$/.exec(x), g = m ? m[1] : '기타', n = m ? m[2] : x
+      if (!by[g]) { by[g] = []; gs.push({ g: g, items: by[g] }) } if (by[g].indexOf(n) < 0) by[g].push(n) })
+    return gs
+  }
+  function prodSplit(v) { return String(v || '').split(/\s*\/\s*/).map(function (x) { return x.trim() }).filter(Boolean) }
+  function prodPicker(id, v, list) {
+    var cat = prodCatalog(list)
+    return '<div class="ppick"><input type="hidden" id="' + id + '" value="' + esc(prodSplit(v).join(' / ')) + '"><span class="pchips"></span>' +
+      '<select class="padd"><option value="">+ 제품 고르기</option>' + cat.map(function (c) { return '<optgroup label="' + esc(c.g) + '">' + c.items.map(function (n) { return '<option>' + esc(n) + '</option>' }).join('') + '</optgroup>' }).join('') +
+      '<option value="__etc">직접 입력…</option></select>' + (cat.length ? '' : '<small class="muted"> 시트 「목록」 탭 「제품」 칸이 비어 있어요 — 앱 → 설정 → 고르기 목록에서 넣어 주세요</small>') + '</div>'
+  }
+  function prodWire(root) {
+    Array.prototype.forEach.call(root.querySelectorAll('.ppick'), function (p) {
+      var inp = p.querySelector('input'), chips = p.querySelector('.pchips'), sel = p.querySelector('.padd')
+      var draw = function () { chips.innerHTML = prodSplit(inp.value).map(function (x, i) { return '<span class="pchip">' + esc(x) + ' <button type="button" data-i="' + i + '" title="빼기">✕</button></span>' }).join('') }
+      var add = function (x) { x = String(x || '').trim(); if (!x) return; var a = prodSplit(inp.value); if (a.indexOf(x) < 0) a.push(x); inp.value = a.join(' / '); draw() }
+      sel.onchange = function () { var x = sel.value; sel.value = ''; if (x === '__etc') x = prompt('제품 이름을 적어 주세요(자주 쓰면 설정 → 고르기 목록 「제품」에 넣어 두세요)') || ''; add(x) }
+      chips.onclick = function (e) { var b = e.target.closest('button[data-i]'); if (!b) return; var a = prodSplit(inp.value); a.splice(+b.getAttribute('data-i'), 1); inp.value = a.join(' / '); draw() }
+      draw()
+    })
+  }
   function openForm(tab, head, r, preset, done, host, extra) {
     extra = extra || {}
     loadLists().then(function (L) {
@@ -1730,6 +1779,7 @@
           var v = preset && preset[h] != null ? preset[h] : r ? r[h] : (tab === '영업기회' && h === '사업연도' ? String(+today().slice(0, 4) + (+today().slice(5, 7) >= 11 ? 1 : 0)) : tab === '일정' && h === '상태' ? '예정' : tab === '지원이력' && h === '상태' ? '접수' : tab === '영업기회' && h === '단계' ? (L['단계'][0] || '') : tab === '영업기회' && h === '확률(%)' ? (L._prob[L['단계'][0]] || '') : h === '최초 컨택일' ? today() : (/^(담당 영업|담당)$/.test(h) ? auth.me.name : (DATES.test(h) && /^(날짜|등록일)$/.test(h) ? today() : (tab === '유지보수' && h === '연도' ? today().slice(0, 4) : ''))))
           if (tab === '유지보수' && h === '상태' && r && r._s && !(preset && preset[h] != null)) v = r._s  // 화면에 보이는 상태(만료 임박 · 기간 만료) 그대로
           var o = opts(h), id = 'f' + i
+          if (h === '제품' && /^(계약|유지보수|영업기회)$/.test(tab)) return '<div class="fld full"><label>제품 <small class="muted">(여러 개 고를 수 있어요)</small></label>' + prodPicker(id, v, L['제품']) + '</div>'
           var type = DATES.test(h) ? 'date' : (/^(시작|끝)$/.test(h) ? 'time' : (/\((원|원\/년|%)\)$/.test(h) ? 'number' : 'text'))
           // 정해진 목록(상태 · 단계 · 유형 · 업종 …)은 고르기 상자 — 지금 값과 상관없이 모든 선택지가 보인다. 고객명 · 담당은 새 이름도 칠 수 있게 그대로.
           var sel = o && h !== '고객명' && h !== '담당'
@@ -1744,6 +1794,7 @@
         (r && !extra.opp ? '<button id="fDel" class="left danger">삭제</button>' : '') +
         '<button id="fCancel">취소</button><button class="primary" id="fSave">' + (extra.saveLabel || (r ? '고친 내용 저장' : '저장')) + '</button></div></div>'
       if (!host) document.body.appendChild(d)
+      prodWire(d)
       d.querySelector('.card').scrollTop = 0
       var collect = function () {
         var got = {}
@@ -2576,6 +2627,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
