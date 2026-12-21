@@ -1029,7 +1029,10 @@
     }
     var c = at(y, m)
     if (!c) return d
-    if (c > d) c = m === 1 ? at(y - 1, 12) : at(y, m - 1)  // (기준 날이 앞달 말에 있고 다음 평일이 이번 달로 넘어온 경우)
+    // 말일(또는 그달에 없는 날 → 말일)은 그달 마지막 평일로 「앞당겨」 발행 — 원래 날이 뒤에 있어도 같은 달.
+    // 그 밖의 날은 다음 평일로 「미뤄」 발행 — 원래 날이 청구 예정일보다 뒤면 앞달 날이 넘어온 것
+    var endOf = /말일|월말/.test(b) || +b >= new Date(y, m, 0).getDate()
+    if (c > d && !endOf) c = m === 1 ? at(y - 1, 12) : at(y, m - 1)
     return c || d
   }
   function korDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s.slice(0, 4) + '년 ' + s.slice(5, 7) + '월 ' + s.slice(8, 10) + '일' : s.slice(0, 4) + '년 ' + s.slice(5, 7) + '월 (날짜 미정)' }
