@@ -653,6 +653,7 @@
         t.rows.forEach(function (r) { r._m = best[r['고객명']] || (buy[r['고객명']] ? '납품 중' : '구매 전') }); return t })
       : tab === '유지보수' ? readMany(['유지보수', '고객']).then(function (d) { var t = d['유지보수']; markM(t.rows); maintOwners(t.rows, d['고객'].rows); return t }, function () { return readTab(tab).then(function (t) { markM(t.rows); return t }) })
       : tab === '계약' ? readMany(['계약', '유지보수']).then(function (d) { var t = d['계약']; markDlv(t.rows, markM(d['유지보수'].rows)); return t })
+      : tab === '일정' ? readMany([tab, '공휴일', '계약', '유지보수', '고객']).then(function (d) { setHols(d['공휴일'].rows); var t = d[tab]; t.autos = autoDeadlines(d['계약'].rows, d['유지보수'].rows, d['고객'].rows); return t }, function () { return readMany([tab, '공휴일']).then(function (d) { setHols(d['공휴일'].rows); return d[tab] }) })
       : (tab === '일정' || tab === '수금') ? readMany([tab, '공휴일']).then(function (d) { setHols(d['공휴일'].rows); return d[tab] }, function () { return readTab(tab) })
       : readTab(tab)
     load.then(function (t) {
@@ -661,6 +662,7 @@
       var ORDER = OPEN.slice().reverse().concat(st.filter(function (x) { return x['구분'] !== '영업' }).map(function (x) { return x['단계'] }))
       if (view !== tab) return
       var rows = t.rows.slice()
+      if (tab === '일정' && t.autos) rows = rows.concat(t.autos)
       if (DATE[tab]) rows.sort(function (a, b) { return String(b[DATE[tab]]).localeCompare(String(a[DATE[tab]])) || b._row - a._row })
       // 영업기회 — 사업계획 표 순서: 계약 → A → B → C → D → 실주
       var PORDER = st.filter(function (x) { return x['구분'] === '수주' }).map(function (x) { return x['단계'] }).concat(OPEN.slice().reverse(), st.filter(function (x) { return x['구분'] === '종료' }).map(function (x) { return x['단계'] }))
@@ -672,7 +674,7 @@
       var extra = ''
       if (tab === '일정') extra = '<div class="seg" id="cal">' + ['영업', 'CS', '전체'].map(function (k) { return '<button data-k="' + k + '"' + (k === calKind ? ' class="on"' : '') + '>' + (k === '전체' ? '전체' : k + ' 캘린더') + '</button>' }).join('') + '</div>' +
         '<div class="filters"><span class="seg small" id="calMode"><button data-m="month"' + (calMode === 'month' ? ' class="on"' : '') + '>달력</button><button data-m="list"' + (calMode === 'list' ? ' class="on"' : '') + '>목록</button></span>' +
-        '<label><input type="checkbox" id="mine" checked> 내 일정만</label><label class="pastOpt"><input type="checkbox" id="past"> 지난 일정도</label></div>'
+        '<label><input type="checkbox" id="mine" checked> 내 일정만</label><label title="유지보수 만료일 · 구축 중 계약의 종료일(검수 전)도 달력에"><input type="checkbox" id="autoEv" checked> 만료 · 구축 마감도</label><label class="pastOpt"><input type="checkbox" id="past"> 지난 일정도</label></div>'
       if (tab === '수금') {
         var months = {}; rows.forEach(function (r) { var m = String(r['청구 예정일']).slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) months[m] = 1 })
         var ms = Object.keys(months).sort(); var cur = months[thisMonth()] ? thisMonth() : (ms[ms.length - 1] || '')
@@ -723,6 +725,7 @@
         var f = $('#find').value.replace(/\s+/g, '').toLowerCase()
         var xs = rows.filter(function (r) { return !f || t.head.some(function (h) { return String(r[h] || '').replace(/\s+/g, '').toLowerCase().indexOf(f) >= 0 }) })
         if (tab === '일정') {
+          if (!$('#autoEv').checked) xs = xs.filter(function (r) { return !r._auto })
           if (calKind !== '전체') xs = xs.filter(function (r) { return (r['캘린더'] === 'CS' ? 'CS' : '영업') === calKind })
           if ($('#mine').checked) xs = xs.filter(function (r) { return !r['담당 영업'] || r['담당 영업'] === auth.me.name })
           $('.pastOpt').style.display = calMode === 'month' ? 'none' : ''
@@ -853,6 +856,7 @@
         var cu = e.target.closest('[data-cust]'); if (cu) { showCustomer(cu.getAttribute('data-cust')); return }
         var c = e.target.closest('.rec.edit, .ev, tr[data-row]'); if (!c || e.target.closest('a')) return
         var r = rows.filter(function (x) { return String(x._row) === c.getAttribute('data-row') })[0]
+        if (r && r._auto) { showCustomer(r['고객명']); return }  // (저절로 보이는 만료 · 구축 마감 — 고칠 건 계약 · 유지보수 탭에서)
         if (r) tab === '고객' ? showCustomer(r['고객명']) : openForm(tab, t.head, r)
       }
       draw()
@@ -892,6 +896,23 @@
     var ns = Object.keys(seen).sort(); if (!ns.length) return ''
     return '<div class="plegend">' + ns.map(function (n) { var c = personColor(n === '담당 없음' ? '' : n); return '<span><i style="background:' + c[1] + '"></i>' + esc(n) + '</span>' }).join('') + '</div>'
   }
+  // 일정 달력에 저절로 보이는 마감 — 구축 중(검수 전) 계약의 계약 종료일, 유지보수(계약 중 · 무상)의 종료일(다음 계약이 이어지면 뺌). 시트에는 안 쓴다
+  function autoDeadlines(contracts, maints, customers) {
+    var nk = function (x) { return String(x || '').replace(/\(주\)|㈜|주식회사|\s+/g, '') }, own = {}, out = [], n = 0
+    ;(customers || []).forEach(function (c) { var o = String(c['담당 영업'] || '').trim(); if (o && c['고객명']) own[nk(c['고객명'])] = o })
+    var ms = markM((maints || []).slice()), by = {}
+    ms.forEach(function (r) { (by[r['고객명']] = by[r['고객명']] || []).push(r) })
+    markDlv((contracts || []).slice(), ms).forEach(function (k) {
+      if (k._s !== '납품 중') return
+      out.push({ '날짜': String(k['계약 종료일']).slice(0, 10), '고객명': k['고객명'], '담당 영업': own[nk(k['고객명'])] || '', '유형': k._late ? '구축 마감 지남(검수 지연)' : '구축 마감(검수 전)', '내용': k['계약명'] || '', '캘린더': '영업', '상태': '예정', _auto: '구축', _late: !!k._late, _row: 'auto' + (n++) })
+    })
+    ms.forEach(function (r) {
+      var e = String(r['종료일'] || '').slice(0, 10); if (!/^(계약 중|무상)$/.test(r['상태']) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return
+      if (by[r['고객명']].some(function (x) { return x !== r && /^(계약 중|무상)$/.test(x['상태']) && String(x['시작일'] || '') > e })) return
+      out.push({ '날짜': e, '고객명': r['고객명'], '담당 영업': own[nk(r['고객명'])] || '', '유형': r['상태'] === '무상' ? '무상 유지보수 만료' : '유지보수 만료', '내용': r['유지보수 계약명'] || r['제품'] || '', '캘린더': '영업', '상태': '예정', _auto: '만료', _row: 'auto' + (n++) })
+    })
+    return out
+  }
   function monthGrid(xs, all) {
     var ym = calMonth || thisMonth(), y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7))
     var first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7
@@ -905,6 +926,7 @@
       h += '<div class="cd' + (key === today() ? ' today' : '') + (wk > 4 ? ' we' : '') + (HOLS[key] ? ' hol' : '') + '" data-day="' + key + '"><span class="n">' + d + '</span>' + (HOLS[key] ? '<span class="hn">' + esc(HOLS[key]) + '</span>' : '') +
         (by[key] || []).map(function (r) {
           var c = personColor(r['담당 영업'])
+          if (r._auto) return '<div class="ev auto' + (r._late ? ' late' : '') + '" data-row="' + r._row + '" title="' + esc(r['유형'] + ' — ' + r['내용'] + (r['담당 영업'] ? ' · ' + r['담당 영업'] : '')) + '">' + (r._auto === '구축' ? '🛠 ' : '⏳ ') + esc(r['고객명']) + '</div>'
           return '<div class="ev ' + (r['캘린더'] === 'CS' ? 'cs' : 'sales') + (r['상태'] === '취소' ? ' off' : '') + '" style="background:' + c[0] + ';color:' + c[1] + '" title="' + esc(r['담당 영업'] || '') + '" data-row="' + r._row + '">' + esc((r['시작'] ? r['시작'] + ' ' : '') + (r['고객명'] || r['내용'] || r['유형'] || '')) + '</div>'
         }).join('') + '</div>'
     }
@@ -2368,6 +2390,31 @@
       }, function () {}).then(function () { ok0(); return true })
     })
   }
+  // 알림 메일 기간 — 「설정」 탭 「알림:유지보수 · 구축 · 일정」 = 「60,30,7,0」 (Apps Script remind.gs 가 읽는다 — 기본값도 같게)
+  var RDEF = [['유지보수', '유지보수 만료(계약 중 · 무상 종료일)', '60,30,7,0'], ['구축', '구축 마감(검수 전 계약의 계약 종료일)', '30,7,1'], ['일정', '일정 탭에 넣은 일정', '1,0']]
+  function remindDays(setRows, k) {
+    var r = (setRows || []).filter(function (x) { return String(x['항목'] || '').trim() === '알림:' + k })[0]
+    var v = r ? String(r['값'] || '') : RDEF.filter(function (x) { return x[0] === k })[0][2]
+    return v.split(/[,\s·]+/).filter(function (x) { return /^\d{1,3}$/.test(x) }).map(Number).sort(function (a, b) { return b - a })
+  }
+  function remindBox() {
+    var box = $('#remindBody'); if (!box) return
+    readTab('설정').then(function (t) {
+      box.innerHTML = '<div class="tw"><table class="tbl"><tr><th>알림</th><th>며칠 전</th></tr>' + RDEF.map(function (x) {
+        return '<tr><td>' + esc(x[1]) + '</td><td><input class="rdays" data-k="' + x[0] + '" value="' + esc(remindDays(t.rows, x[0]).join(', ')) + '" placeholder="' + x[2] + '" style="width:140px"> <small class="muted">기본 ' + x[2].replace(/,/g, ', ') + '</small></td></tr>' }).join('') + '</table></div>'
+      box.onchange = function (e) {
+        var i = e.target.closest('.rdays'); if (!i) return
+        var k = i.getAttribute('data-k'), raw = i.value.trim(), xs = raw.split(/[,\s·]+/).filter(Boolean)
+        if (xs.some(function (x) { return !/^\d{1,3}$/.test(x) })) { toast('숫자만 쉼표로 적어 주세요(예: 30, 7, 1)'); return }
+        var v = xs.map(Number).sort(function (a, b) { return b - a }).filter(function (x, j, a) { return a.indexOf(x) === j }).join(','); i.disabled = true
+        readTab('설정').then(function (t2) {
+          var key = '알림:' + k, r = t2.rows.filter(function (x) { return String(x['항목'] || '').trim() === key })[0]
+          var w = r ? api('/values/' + rng('설정', 'A' + r._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [[key, v]] } }) : append('설정', [key, v])
+          return w.then(function () { append('변경기록', [nowKst(), auth.me.name + '(화면)', '설정', '', '알림 메일 기간: ' + k + ' → ' + (v || '(안 보냄)')]).catch(function () {}) })
+        }).then(function () { i.value = v.replace(/,/g, ', '); i.disabled = false; toast(k + ' 알림: ' + (v ? v.replace(/,/g, ' · ') + '일 전' : '안 보냄')) }, function (e2) { i.disabled = false; if (e2.message !== 'auth') toast('저장하지 못했어요 — ' + e2.message) })
+      }
+    }, function (e) { if (e.message !== 'auth') box.innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
+  }
   // 담당자 회사 메일 — 「설정」 탭 「메일:<이름>」 = 주소
   function mailOf(setRows, name) { var r = (setRows || []).filter(function (x) { return String(x['항목'] || '').trim() === '메일:' + name })[0]; return r ? String(r['값'] || '').trim() : '' }
   function mailBox() {
@@ -2444,6 +2491,7 @@
           '<div id="usersBody"><p class="muted small">등록된 계정 불러오는 중…</p></div>' +
           '<p class="hint">새 계정이 로그인할 때 「액세스 차단됨 · 앱이 테스트 중」이 뜨면, 구글 클라우드의 테스트 사용자 목록에도 그 이메일을 넣어야 해요(프로젝트 관리자만): <a href="https://console.cloud.google.com/auth/audience?project=309873215811" target="_blank" rel="noopener">테스트 사용자 등록 화면 열기</a></p></section>' +
         '<section class="sbox" id="setMail"><h3>담당자 회사 메일</h3><p class="hint">일정 · 만료 알림을 받을 메일이에요(로그인용 구글 계정과 따로). 시트 「설정」 탭 「메일:이름」 줄에 저장돼요.</p><div id="mailBody"><p class="muted small">불러오는 중…</p></div></section>' +
+        '<section class="sbox" id="setRemind"><h3>알림 메일 기간</h3><p class="hint">담당자에게 알림 메일을 며칠 전에 보낼지예요(0 = 당일, 쉼표로 여러 개, 비우면 안 보냄). 매일 아침 6시, 주말 · 공휴일은 다음 일하는 날 같이. 시트 「설정」 탭 「알림:…」 줄에 저장돼요.</p><div id="remindBody"><p class="muted small">불러오는 중…</p></div></section>' +
         '<section class="sbox"><h3>영업 인력</h3><p class="hint">담당 영업 고르기 목록이에요. 사람이 오거나 떠나면 여기서 더하고 빼세요. 빼도 예전 기록의 담당 이름은 그대로 남아요. ✎로 이름을 바꾸면 다른 탭에 적힌 담당 이름도 함께 바꿀지 물어봐요. (시트 「목록」 탭 「담당 영업」 칸 — 모두 함께 씀)</p>' + editor('담당 영업') + '</section>' +
         (LH.indexOf('CS 인력') >= 0 ? '<section class="sbox"><h3>CS 인력</h3><p class="hint">CS팀 사람 목록이에요. 이슈 · CS 지원 · 일정의 담당 고르기에 영업 인력과 함께 나오고(CS 지원은 CS팀 먼저), 영업 현황 · 담당자별 집계에는 들어가지 않아요. 앱에 로그인하려면 위 「사용자(계정) 등록」에 메일도 넣어 주세요. (시트 「목록」 탭 「CS 인력」 칸)</p>' + editor('CS 인력') + '</section>' : '') +
         '<section class="sbox"><h3>고르기 목록</h3><p class="hint">입력 창의 고르기 상자에 나오는 값이에요(시트 「목록」 탭). 유지보수 상태 · 캘린더는 화면 계산에 쓰여 여기서는 못 바꿔요.</p>' +
@@ -2494,7 +2542,7 @@
           }).then(function (k) { toast('바꿨어요' + (k ? ' — 다른 탭 ' + k + '곳도' : '')); showSettings() }, fail)
         }
       }
-      usersWire(); mailBox()
+      usersWire(); mailBox(); remindBox()
       $('#setList').onchange = function () { PREF.setList = this.value; savePref(); showSettings() }
       $('#saveProb').onclick = function () {
         var pc = colA(d['단계'].head.indexOf('확률(%)'))
@@ -2635,6 +2683,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
