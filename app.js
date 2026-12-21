@@ -686,7 +686,7 @@
           '<select id="oown"><option value="">담당 전체</option>' + owners.map(function (x) { return '<option>' + esc(x) + '</option>' }).join('') + '</select>' +
           '<select id="ost"><option value="open">영업 중 (A~D)</option><option value="">전체 (계약 · 실주 포함)</option>' + PORDER.map(function (s) { return '<option>' + esc(s) + '</option>' }).join('') + '</select>'
       }
-      if (tab === '계약') extra = '<select id="kst"><option value="">계약 전체</option><option value="dlv">납품 · 구축 중 (검수 전)</option><option value="late">그중 검수 지연 (계약 종료일 지남)</option></select>'
+      if (tab === '계약') extra = '<select id="kst"><option value="">계약 전체</option><option value="dlv">구축 중 (검수 전 — 검수 지연 포함)</option><option value="late">그중 검수 지연 (계약 종료일 지남)</option></select>'
       if (tab === '지원이력') extra = '<select id="cst"><option value="">전체</option><option value="open">안 끝난 것(접수 · 처리 중 · 보류)</option><option>완료</option></select>'
       var IND = function (r) { var x = String(r['업종'] || '').trim(); return !x || x === '미분류' ? '기타' : x }
       var SUB = function (r) { var x = String(r['세부 업종'] || '').trim(); return !x || x === '확인 필요' ? '기타' : x }
@@ -800,10 +800,12 @@
         if (tab === '영업기회' && innerWidth >= 1100) { $('#cards').innerHTML = oppTable(xs); return }
         $('#cards').innerHTML = xs.slice(0, 300).map(function (r) {
           var badge = r._s || r['단계'] || r['상태'] || r['유형'] || r._m || ''
+          if (tab === '계약' && r._s === '납품 중') badge = r._late ? '검수 지연' : '구축 중'
           var day = ''
           if (tab === '일정' && r['날짜'] !== lastDay) { lastDay = r['날짜']; day = '<div class="day">' + esc(dayLabel(r['날짜'])) + '</div>' }
           var head = tab === '일정' ? '<i class="pdot" style="background:' + personColor(r['담당 영업'])[1] + '" title="' + esc(r['담당 영업'] || '') + '"></i>' + esc([r['시작'], r['끝']].filter(Boolean).join('–') || '종일') + ' · <b>' + esc(r['고객명'] || r['유형'] || '') + '</b>' : '<b>' + esc(r[tt[0]]) + '</b>'
           var cb = ''; if (tab !== '고객' && r['고객명']) cb = '<button class="cust" data-cust="' + esc(r['고객명']) + '" title="고객 한눈에 보기">고객 보기 ›</button>'
+          if (tab === '계약' && r._s === '납품 중') cb = '<button class="cust insp" data-insp="' + r._row + '" title="구축 · 검수가 끝났으면 — 검수일을 넣고 완료">✓ 검수 완료</button>' + cb
           return day + '<div class="rec' + (FORM[tab] ? ' edit' : '') + '" data-row="' + r._row + '"><div class="h">' + head + (badge ? '<span class="badge b-' + bc(badge) + '">' + esc(tab === '유지보수' || tab === '고객' ? mlabel(badge) : badge) + '</span>' : '') + (tab === '유지보수' ? mtags(r) : '') + cb + '</div>' +
             '<div class="t">' + esc(r[tt[1]]) + '</div><dl>' + (tab === '유지보수' && r._own ? '<dt>담당 영업</dt><dd>' + esc(r._own) + '</dd>' : '') + t.head.filter(function (h) { return h && tt.indexOf(h) < 0 && h !== '단계' && h !== '상태' && h !== '유형' && !(tab === '일정' && /^(날짜|시작|끝|고객명)$/.test(h)) && String(r[h]).trim() !== '' })
             .map(function (h) { return '<dt>' + esc(h.replace(/\(.*\)$/, '')) + '</dt><dd>' + val(h, r[h]) + '</dd>' }).join('') + '</dl></div>'
@@ -847,6 +849,7 @@
         var bo = e.target.closest('[data-bdone]'); if (bo && tab === '수금') { billDoneList(bo.getAttribute('data-bdone'), rows, t.head); return }
         var bd = e.target.closest('[data-bday]'); if (bd && tab === '수금') { billDay(bd.getAttribute('data-bday'), rows); return }
         var dd = e.target.closest('.cd[data-day]'); if (dd && !e.target.closest('.ev')) { openForm(tab, t.head, null, preset(dd.getAttribute('data-day'))); return }
+        var ip = e.target.closest('[data-insp]'); if (ip) { var r0 = rows.filter(function (x) { return String(x._row) === ip.getAttribute('data-insp') })[0]; if (r0) openForm('계약', t.head, r0, { '검수일': today() }, null, null, { title: '검수(구축) 완료 — ' + r0['고객명'], note: '검수일(구축 완료일)을 확인하고 저장하면 구축 중에서 빠져요. 이 계약의 무상 유지보수 줄이 있으면 검수일부터 1년으로 맞춰집니다.' }); return }
         var cu = e.target.closest('[data-cust]'); if (cu) { showCustomer(cu.getAttribute('data-cust')); return }
         var c = e.target.closest('.rec.edit, .ev, tr[data-row]'); if (!c || e.target.closest('a')) return
         var r = rows.filter(function (x) { return String(x._row) === c.getAttribute('data-row') })[0]
@@ -1588,11 +1591,15 @@
       '신규여부': mine.length ? '기존' : '신규', '메모': '영업기회 ' + row + '행에서 계약으로' + (o['사업연도'] ? ' · 사업연도 ' + o['사업연도'] : '') + ' — 계약일 · 검수일 · 무상 종료일은 날인 · 검수 뒤 채움' }
   }
   // 계약 줄에 납품 · 구축 중 표시 — 그 계약의 유지보수 줄이 「납품 중」(검수 전)이거나 무상이 아직 시작 전이면
+  var DLV_FROM = '2026-01-01'
   function markDlv(contracts, maints) {
     var by = {}; (maints || []).forEach(function (x) { if (x._s === '납품 중') (by[x['고객명']] = by[x['고객명']] || []).push(x) })
     ;(contracts || []).forEach(function (k) {
       var ms = by[k['고객명']] || [], hit = ms.filter(function (x) { return String(x['유지보수 계약명'] || '') === (k['계약명'] || '') + ' — 무상' })[0]
-      if (!hit) return
+      // 유지보수 「— 무상」 줄로 못 찾아도, 검수일이 비어 있고 계약 종료일이 DLV_FROM 이후면 구축 중(종료일이 지났으면 검수 지연).
+      // (그 전 계약은 옛 엑셀이라 검수일이 비어 있어도 끝난 것으로 본다)
+      var e = String(k['계약 종료일'] || '').slice(0, 10)
+      if (!hit && !(!String(k['검수일'] || '').trim() && /^\d{4}-\d{2}-\d{2}$/.test(e) && e >= DLV_FROM)) return
       k._s = '납품 중'; k._late = !k['검수일'] && /^\d{4}-\d{2}-\d{2}/.test(String(k['계약 종료일'] || '')) && String(k['계약 종료일']).slice(0, 10) < today()
     })
     return contracts
@@ -2628,6 +2635,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
