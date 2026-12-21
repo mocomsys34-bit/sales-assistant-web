@@ -1014,6 +1014,18 @@
     if (!out) warn.push('품명 없음 — 직접 적어 주세요')
     return { text: out, warn: warn }
   }
+  // VAT 포함 · 별도 — 「수금」 금액은 엑셀 발행 계획 그대로라 고객마다 포함 · 별도가 섞여 있다.
+  // 메모(발행 방법)의 금액 줄 중 이 금액과 같은 줄의 표기를 따른다(「6,424,000원(VAT포함)」). 같은 금액이 없으면: 메모가 모두 포함이면 포함 + 확인 경고, 아니면 별도
+  function billVat(memo, amt) {
+    var ls = String(memo || '').split(/\r?\n/).map(function (l) {
+      var a = /금\s*액\s*[:：]\s*([\d,]+)/.exec(l), v = /(?:VAT|부가세)\s*(포함|별도)|(포함|별도)\s*(?:VAT|부가세)/i.exec(l)
+      return a && v ? { a: Number(a[1].replace(/,/g, '')), inc: (v[1] || v[2]) === '포함' } : null
+    }).filter(Boolean)
+    var same = ls.filter(function (x) { return x.a === amt })[0]
+    if (same) return { label: same.inc ? 'VAT포함' : 'VAT별도' }
+    if (ls.length && ls.every(function (x) { return x.inc })) return { label: 'VAT포함', warn: 'VAT 포함으로 적음 — 메모 금액(' + ls[0].a.toLocaleString('ko-KR') + ')과 이번 금액이 달라 확인 필요' }
+    return { label: 'VAT별도' }
+  }
   // 발행 구분 — 유지보수 줄의 「발행 구분」 칸(없으면 「발행 방법」 글에서): 역발행(업체가 발행 → 우리는 확인만) · 사이트 검수
   function billKind(m) {
     var k = String((m && m['발행 구분']) || ''), t = String((m && m['발행 방법']) || '')
@@ -1099,11 +1111,12 @@
         if (!tel) warns.push(r['고객명'] + ': 담당자 없음')
         it.warn.forEach(function (w) { warns.push(r['고객명'] + ': ' + w) })
         var extra = billKind(m).site ? '\n비   고 : 사이트 검수 먼저 — ' + String(m['검수 · 발행 사이트'] || '').split(' — ')[0] : !inf.form && String(m['발행 방법'] || '').trim() ? '\n비   고 : ' + String(m['발행 방법']).split(/\r?\n/).filter(function (x) { return x.trim() })[0] : (inf.etc || []).join(' ').indexOf('역발행') >= 0 ? '\n비   고 : 역발행' : ''
-        return '계약사 : ' + who + '\n날   짜 : ' + korDate(billOrigDate(r)) + '\n금   액 : ' + amt.toLocaleString('ko-KR') + '원(VAT별도)\n품   명 : ' + (it.text || r['고객명'] + ' 유지보수') + '\n담당자 : ' + tel + extra
+        var vat = billVat(m['발행 방법'], amt); if (vat.warn) warns.push(r['고객명'] + ': ' + vat.warn)
+        return '계약사 : ' + who + '\n날   짜 : ' + korDate(billOrigDate(r)) + '\n금   액 : ' + amt.toLocaleString('ko-KR') + '원(' + vat.label + ')\n품   명 : ' + (it.text || r['고객명'] + ' 유지보수') + '\n담당자 : ' + tel + extra
       })
       var text = 'Mpower 유지보수 세금계산서 발행 요청 드립니다.\n\n' + blocks.join('\n\n')
       d.querySelector('.card').innerHTML = '<div class="fh"><h3>' + esc(korDate(day)) + ' 발행 요청 — ' + xs.length + '건 · ' + esc(money(total)) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
-        '<p class="muted">금액은 「수금」 탭 그대로(VAT 별도) · 계약사 · 품명 · 담당자는 유지보수 탭 「발행 방법」에서 · 품명의 월 · 분기는 이번 계산서에 맞춰 바꿨어요. 보내기 전에 한 번 훑어 주세요.</p>' +
+        '<p class="muted">금액은 「수금」 탭 그대로(VAT 포함 · 별도는 메모의 같은 금액 표기대로) · 계약사 · 품명 · 담당자는 유지보수 탭 「발행 방법」에서 · 품명의 월 · 분기는 이번 계산서에 맞춰 바꿨어요. 보내기 전에 한 번 훑어 주세요.</p>' +
         (function () { var lt = all.filter(function (r) { return billShow(r) === day && billLate(r) }); return lt.length ? '<div class="warnbox late">⏰ 날짜가 지났는데 발행 완료가 안 된 ' + lt.length + '건이 이 날로 미뤄져 있어요(문안 날짜는 원래 발행일): ' + lt.map(function (r) { return esc(r['고객명']) + ' ' + esc(String(r['청구 예정일']).slice(5).replace('-', '/')) }).join(' · ') + '</div>' : '' })() +
         (warns.length ? '<div class="warnbox">' + warns.map(function (w) { return '<div>⚠ ' + esc(w) + '</div>' }).join('') + '</div>' : '') +
         (site.length ? '<div class="infobox site"><b>🌐 사이트에서 검수 먼저</b>' + site.map(function (p) { return '<div><b>' + esc(p[0]['고객명']) + '</b>' + (billKind(p[1]).rev ? ' <span class="tag rev">역발행</span>' : '') + ' — ' + esc(p[1]['검수 · 발행 사이트'] || '') + '</div>' }).join('') + '</div>' : '') +
@@ -2519,6 +2532,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
