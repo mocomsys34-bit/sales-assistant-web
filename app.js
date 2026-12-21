@@ -1016,14 +1016,21 @@
   }
   // VAT 포함 · 별도 — 「수금」 금액은 엑셀 발행 계획 그대로라 고객마다 포함 · 별도가 섞여 있다.
   // 메모(발행 방법)의 금액 줄 중 이 금액과 같은 줄의 표기를 따른다(「6,424,000원(VAT포함)」). 같은 금액이 없으면: 메모가 모두 포함이면 포함 + 확인 경고, 아니면 별도
-  function billVat(memo, amt) {
+  //   메모에 같은 금액이 없으면 유지보수 탭의 연 금액 ÷ 청구 횟수(월 12 · 분기 4 · 반기 2 · 연 N회)와 견줘 1.1배면 포함, 같으면 별도
+  function billVat(memo, amt, m) {
     var ls = String(memo || '').split(/\r?\n/).map(function (l) {
-      var a = /금\s*액\s*[:：]\s*([\d,]+)/.exec(l), v = /(?:VAT|부가세)\s*(포함|별도)|(포함|별도)\s*(?:VAT|부가세)/i.exec(l)
-      return a && v ? { a: Number(a[1].replace(/,/g, '')), inc: (v[1] || v[2]) === '포함' } : null
+      var v = /(?:VAT|부가세)\s*(포함|별도)|(포함|별도)\s*(?:VAT|부가세)/i.exec(l)
+      if (!/금\s*액/.test(l) || !v) return null
+      var as = (l.replace(/^[^:：]*[:：]/, '').match(/\d{1,3}(?:,\d{3})+|\d{4,}/g) || []).map(function (x) { return Number(x.replace(/,/g, '')) })
+      return { as: as, inc: (v[1] || v[2]) === '포함' }
     }).filter(Boolean)
-    var same = ls.filter(function (x) { return x.a === amt })[0]
+    var same = ls.filter(function (x) { return x.as.indexOf(amt) >= 0 })[0]
     if (same) return { label: same.inc ? 'VAT포함' : 'VAT별도' }
-    if (ls.length && ls.every(function (x) { return x.inc })) return { label: 'VAT포함', warn: 'VAT 포함으로 적음 — 메모 금액(' + ls[0].a.toLocaleString('ko-KR') + ')과 이번 금액이 달라 확인 필요' }
+    var yr = Number(m && m['금액(원/년)']) || 0, cy = String((m && m['청구 주기']) || ''), n = /^월/.test(cy) ? 12 : /분기/.test(cy) ? 4 : /반기/.test(cy) ? 2 : Number((/(\d+)\s*회/.exec(cy) || [])[1]) || 0
+    var ra = yr && n && amt ? amt / (yr / n) : 0
+    if (ra > 1.07 && ra < 1.13) return { label: 'VAT포함' }
+    if (ra > 0.97 && ra < 1.03) return ls.some(function (x) { return x.inc }) ? { label: 'VAT별도', warn: 'VAT 별도로 적음 — 연 금액 ÷ ' + n + '회와 같은 금액이라서(메모 예전 견본은 포함) 확인 필요' } : { label: 'VAT별도' }
+    if (ls.length && ls.every(function (x) { return x.inc })) return { label: 'VAT포함', warn: 'VAT 포함으로 적음 — 메모 금액과 이번 금액이 달라 확인 필요' }
     return { label: 'VAT별도' }
   }
   // 발행 구분 — 유지보수 줄의 「발행 구분」 칸(없으면 「발행 방법」 글에서): 역발행(업체가 발행 → 우리는 확인만) · 사이트 검수
@@ -1111,7 +1118,7 @@
         if (!tel) warns.push(r['고객명'] + ': 담당자 없음')
         it.warn.forEach(function (w) { warns.push(r['고객명'] + ': ' + w) })
         var extra = billKind(m).site ? '\n비   고 : 사이트 검수 먼저 — ' + String(m['검수 · 발행 사이트'] || '').split(' — ')[0] : !inf.form && String(m['발행 방법'] || '').trim() ? '\n비   고 : ' + String(m['발행 방법']).split(/\r?\n/).filter(function (x) { return x.trim() })[0] : (inf.etc || []).join(' ').indexOf('역발행') >= 0 ? '\n비   고 : 역발행' : ''
-        var vat = billVat(m['발행 방법'], amt); if (vat.warn) warns.push(r['고객명'] + ': ' + vat.warn)
+        var vat = billVat(m['발행 방법'], amt, m); if (vat.warn) warns.push(r['고객명'] + ': ' + vat.warn)
         return '계약사 : ' + who + '\n날   짜 : ' + korDate(billOrigDate(r)) + '\n금   액 : ' + amt.toLocaleString('ko-KR') + '원(' + vat.label + ')\n품   명 : ' + (it.text || r['고객명'] + ' 유지보수') + '\n담당자 : ' + tel + extra
       })
       var text = 'Mpower 유지보수 세금계산서 발행 요청 드립니다.\n\n' + blocks.join('\n\n')
