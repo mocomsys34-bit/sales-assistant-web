@@ -90,8 +90,8 @@
   /* PC — 넓은 화면은 넓게: 카드를 여러 줄로, 달력 · 표도 크게 */
   @media (min-width: 1100px) {
     #app { max-width: 1680px } main { padding: 16px 24px } nav, .top { padding-left: 24px; padding-right: 24px }
-    .tools { flex-wrap: nowrap } .tools .addbtn { order: 9; flex: 0 0 auto; padding: 0 22px; white-space: nowrap }
-    .tools .seg { flex: 0 0 420px } .tools .filters { flex: 0 0 auto } .tools #find { flex: 1 1 auto; max-width: 560px }
+    /* 메뉴가 길면 다음 줄로(가로로 밀려 잘리지 않게) */ .tools { flex-wrap: wrap } .tools .addbtn { order: 9; flex: 0 0 auto; padding: 0 22px; white-space: nowrap }
+    .tools .seg { flex: 0 0 auto } .tools .seg button { white-space: nowrap; padding: 7px 16px } .tools .filters { flex: 1 1 auto; flex-wrap: wrap; gap: 8px } .tools #find { flex: 1 1 240px; min-width: 200px; max-width: 560px }
     #cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; align-items: stretch }
     #cards .rec { margin-bottom: 0; display: flex; flex-direction: column } #cards .day, #cards > p, #cards .calhead, #cards .plegend, #cards .nodate, #cards .grid, #cards .tblwrap { grid-column: 1 / -1 }
     #cards .rec dd { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
@@ -157,6 +157,7 @@
   .bev { font-size: 12px; background: #fdeceb; color: #a8322a; border-radius: 4px; padding: 1px 4px; margin-top: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .bev.late { background: #a8322a; color: #fff }
   .cust.insp { background: #e8f4ec; color: #2d7a46; border-color: #b9dcc4 }
   .ev.auto { background: #fff !important; color: #8a5300 !important; border: 1px dashed #e0a84a } .ev.auto.late { color: #a8322a !important; border-color: #a8322a }
+  main { min-width: 0; overflow-x: hidden } .fc .tbl td { white-space: normal } .fc .tbl td:first-child { white-space: normal; min-width: 110px }
   .per { font-size: 13px; white-space: nowrap } .per input { width: 140px }
   .ppick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center } .pchip { background: #eef2fb; color: #26408b; border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 13px; white-space: nowrap } .pchip button { border: 0; background: none; cursor: pointer; color: #6a7590; padding: 0 4px } .ppick select { max-width: 220px }
   .bdone { font-size: 11px; background: #e8f4ec; color: #2d7a46; border-radius: 4px; padding: 1px 4px; margin-top: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -300,6 +301,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=75"></script>
+<script src="app.js?v=76"></script>
 </body>
 </html>
