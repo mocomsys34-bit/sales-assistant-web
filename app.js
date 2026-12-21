@@ -231,7 +231,7 @@
       '<textarea id="q" rows="1" placeholder="무엇이든 물어보세요"></textarea>' +
       '<button class="primary" id="send">보내기</button>' +
       '<input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.aac,.ogg,.webm,.xlsx,.xls,.xlsm,.csv,.txt,.md,.html,.htm,.docx,.hwpx,.pdf,image/*,.jpg,.jpeg,.png,.webp" multiple hidden></footer>'
-    $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) go(b.getAttribute('data-v')) }
+    $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) { freshView(b.getAttribute('data-v')); go(b.getAttribute('data-v')) } }
     $('#menuBtn').onclick = function () { $('#menu').hidden = !$('#menu').hidden }
     $('#logout').onclick = signOut
     $('#changeSheet').onclick = function () { localStorage.removeItem(K.sheet); askSheet() }
@@ -246,6 +246,16 @@
     var q = $('#q')
     q.oninput = function () { q.style.height = 'auto'; q.style.height = Math.min(q.scrollHeight, 140) + 'px' }
     q.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !/Mobi/.test(navigator.userAgent)) { e.preventDefault(); send() } }
+  }
+  // 위 탭을 누르면 그 화면을 처음 모습으로 — 필터 · 찾기 · 스크롤 · 달 · 보기(달력/목록 · 연도별 · 현황 첫 칸)를 지운다.
+  // (고치기 · 고객 보기 같은 팝업은 위에 떠서 닫으면 보던 화면이 그대로 — 그 경우는 이 함수를 거치지 않는다)
+  function freshView(v) {
+    delete FST[v]; if (curTab === v) curTab = ''
+    if (v === '수금') { billMode = 'cal'; localStorage.setItem('sa.billMode2', 'cal'); calMonth = '' }
+    if (v === '일정') { calMode = 'month'; localStorage.setItem('sa.calMode2', 'month'); calMonth = '' }
+    if (v === '유지보수') { mMode = 'list'; localStorage.setItem('sa.mMode', 'list'); fcYear = '' }
+    if (v === 'dash') { dMode = 'sum'; localStorage.setItem('sa.dMode', 'sum') }
+    window.scrollTo(0, 0); var m = $('#main'); if (m) m.scrollTop = 0
   }
   function go(v) {
     if (curTab && curTab !== v) { keepState(curTab); curTab = '' }
@@ -2539,6 +2549,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
