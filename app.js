@@ -1177,7 +1177,12 @@
   function fcBase(plRows) {
     var xs = (plRows || []).filter(function (r) { return r['구분'] === '유지보수' && (r['기준'] || '실적') === '실적' && nz(r['매출액(원)']) })
       .sort(function (a, b) { return Number(b['연도']) - Number(a['연도']) })
-    return xs[0] ? { year: Number(xs[0]['연도']), s: nz(xs[0]['매출액(원)']), n: nz(xs[0]['순매출액(원)']) } : null
+    if (!xs[0]) return null
+    var b = { year: Number(xs[0]['연도']), s: nz(xs[0]['매출액(원)']), n: nz(xs[0]['순매출액(원)']) }
+    // 같은 해 「추정」 줄(연말까지 남은 발행 포함)도 같이 보여 준다 — 다음 해 계산 기준은 실적 그대로
+    var e = (plRows || []).filter(function (r) { return r['구분'] === '유지보수' && r['기준'] === '추정' && Number(r['연도']) === b.year && nz(r['매출액(원)']) })[0]
+    if (e) { b.es = nz(e['매출액(원)']); b.en = nz(e['순매출액(원)']) }
+    return b
   }
   function fcCalc(rows, years, rate, t, base) {
     t = t || today()
@@ -1211,11 +1216,11 @@
       '<label class="rate">빈 요율 <input id="fcRate" type="number" min="0" max="50" step="0.5" value="' + fcRate + '"> %</label></div>' +
       (base ? '' : '<p class="warnbox">시트에 「손익」 탭(실적 엑셀)이 없어 기준 금액을 0으로 계산했어요.</p>') +
       '<div class="fcyears">' + F.map(function (o) {
-        return '<button class="fcy' + (o === sel ? ' on' : '') + '" data-fy="' + o.year + '"><span>' + o.year + '년' + (o.actual ? ' 실적' : ' 예상') + '</span><b>' + money(o.total) + '</b>' +
-          '<i class="fcbar"><em class="b1" style="width:' + (o.total ? o.base / o.total * 100 : 0) + '%"></em><em class="b3" style="width:' + (o.total ? o.conv / o.total * 100 : 0) + '%"></em></i>' +
-          '<small>순매출 ' + money(o.totalN) + '<br><u class="d1"></u>' + (o.actual ? '인식 금액' : y0 + '년 수준 유지') + ' ' + money(o.base) + '<br><u class="d3"></u>무상 끝남 → 유상 ' + money(o.conv) + '</small></button>'
+        return '<button class="fcy' + (o === sel ? ' on' : '') + '" data-fy="' + o.year + '"><span>' + o.year + '년' + (o.actual ? ' 실적' : ' 예상') + ' · 순매출</span><b>' + money(o.totalN) + '</b>' +
+          '<i class="fcbar"><em class="b1" style="width:' + (o.totalN ? o.baseN / o.totalN * 100 : 0) + '%"></em><em class="b3" style="width:' + (o.totalN ? o.conv / o.totalN * 100 : 0) + '%"></em></i>' +
+          '<small>매출 ' + money(o.total) + (o.actual && base && base.en != null ? '<br><span class="est">추정 기준 순매출 ' + money(base.en) + ' · 매출 ' + money(base.es) + '</span>' : '') + '<br><u class="d1"></u>' + (o.actual ? '인식 순매출' : y0 + '년 수준 유지') + ' ' + money(o.baseN) + '<br><u class="d3"></u>무상 끝남 → 유상 ' + money(o.conv) + '</small></button>'
       }).join('') + '</div>'
-    if (sel.actual) h += '<p class="muted">' + sel.year + '년은 실제 인식 금액이에요(실적 엑셀 「계약(월별손익)」 유지보수). 다음 해를 눌러 보세요.</p>'
+    if (sel.actual) h += '<p class="muted">' + sel.year + '년은 실제 인식 금액이에요(실적 엑셀 「계약(월별손익)」 유지보수)' + (base && base.en != null ? ' · 추정 기준은 「추정(월별손익)」 — 연말까지 남은 발행을 넣은 금액' : '') + '. 다음 해 예상은 실적 기준으로 계산해요. 다음 해를 눌러 보세요.</p>'
     else if (sel.rows.length) {
       h += '<h4>' + sel.year + '년 · 무상 끝남 → 유상 전환 예상 — ' + sel.rows.length + '건 · ' + money(sel.conv) + '</h4><div class="tblwrap"><table class="tbl"><tr><th>고객</th><th>건</th><th>무상 기간</th><th class="num">구축비</th><th class="num">요율</th><th class="num">연 금액</th><th class="num">' + sel.year + '년 반영</th></tr>' +
         sel.rows.map(function (x) { var r = x.r; return '<tr><td>' + esc(r['고객명']) + (x.paid ? ' <span class="tag plan" title="이 고객은 다른 유상 유지보수 계약이 있어요 — 하나로 합쳐질 수 있음">유상 계약 있음</span>' : '') + '</td><td class="wrap">' + esc(r['유지보수 계약명'] || r['제품'] || '') + '</td><td class="nw">' + esc([r['시작일'], r['종료일']].filter(Boolean).join(' ~ ')) + '</td>' +
