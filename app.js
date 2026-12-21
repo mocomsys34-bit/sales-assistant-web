@@ -2309,6 +2309,27 @@
       }, function () {}).then(function () { ok0(); return true })
     })
   }
+  // 담당자 회사 메일 — 「설정」 탭 「메일:<이름>」 = 주소
+  function mailOf(setRows, name) { var r = (setRows || []).filter(function (x) { return String(x['항목'] || '').trim() === '메일:' + name })[0]; return r ? String(r['값'] || '').trim() : '' }
+  function mailBox() {
+    var box = $('#mailBody'); if (!box) return
+    Promise.all([readTab('설정'), loadLists()]).then(function (a) {
+      var SR = a[0].rows, names = staff(a[1] || {}, '이슈')
+      box.innerHTML = '<div class="tw"><table class="tbl"><tr><th>이름</th><th>회사 메일</th></tr>' + names.map(function (n) {
+        return '<tr><td>' + esc(n) + '</td><td><input class="umail" type="email" data-nm="' + esc(n) + '" value="' + esc(mailOf(SR, n)) + '" placeholder="이름@innotena.com" style="width:100%;max-width:260px"></td></tr>' }).join('') + '</table></div>'
+      box.onchange = function (e) {
+        var i = e.target.closest('.umail'); if (!i) return
+        var nm = i.getAttribute('data-nm'), v = i.value.trim().toLowerCase()
+        if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { toast('메일 주소를 확인해 주세요'); return }
+        i.disabled = true
+        readTab('설정').then(function (t) {
+          var k = '메일:' + nm, r = t.rows.filter(function (x) { return String(x['항목'] || '').trim() === k })[0]
+          var w = r ? api('/values/' + rng('설정', 'A' + r._row) + '?valueInputOption=RAW', { method: 'PUT', body: { values: [[k, v]] } }) : v ? append('설정', [k, v]) : Promise.resolve()
+          return w.then(function () { append('변경기록', [nowKst(), auth.me.name + '(화면)', '설정', '', '회사 메일: ' + nm + ' → ' + (v || '(지움)')]).catch(function () {}) })
+        }).then(function () { toast(nm + ' 회사 메일 ' + (v ? '저장' : '지움')); i.disabled = false }, function (e2) { i.disabled = false; if (e2.message !== 'auth') toast('저장하지 못했어요 — ' + e2.message) })
+      }
+    }, function (e) { if (e.message !== 'auth') box.innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
+  }
   function usersWire() {
     var box = $('#setUsers'); if (!box) return
     $('#uOpen', box).onclick = function () { window.open(shareUrl(), '_blank', 'noopener') }
@@ -2363,6 +2384,7 @@
           '<div class="row" style="justify-content:flex-start;gap:6px"><button id="uOpen">시트 공유 화면 열기</button><button id="uCopy">앱 주소 복사</button></div>' +
           '<div id="usersBody"><p class="muted small">등록된 계정 불러오는 중…</p></div>' +
           '<p class="hint">새 계정이 로그인할 때 「액세스 차단됨 · 앱이 테스트 중」이 뜨면, 구글 클라우드의 테스트 사용자 목록에도 그 이메일을 넣어야 해요(프로젝트 관리자만): <a href="https://console.cloud.google.com/auth/audience?project=309873215811" target="_blank" rel="noopener">테스트 사용자 등록 화면 열기</a></p></section>' +
+        '<section class="sbox" id="setMail"><h3>담당자 회사 메일</h3><p class="hint">일정 · 만료 알림을 받을 메일이에요(로그인용 구글 계정과 따로). 시트 「설정」 탭 「메일:이름」 줄에 저장돼요.</p><div id="mailBody"><p class="muted small">불러오는 중…</p></div></section>' +
         '<section class="sbox"><h3>영업 인력</h3><p class="hint">담당 영업 고르기 목록이에요. 사람이 오거나 떠나면 여기서 더하고 빼세요. 빼도 예전 기록의 담당 이름은 그대로 남아요. ✎로 이름을 바꾸면 다른 탭에 적힌 담당 이름도 함께 바꿀지 물어봐요. (시트 「목록」 탭 「담당 영업」 칸 — 모두 함께 씀)</p>' + editor('담당 영업') + '</section>' +
         (LH.indexOf('CS 인력') >= 0 ? '<section class="sbox"><h3>CS 인력</h3><p class="hint">CS팀 사람 목록이에요. 이슈 · CS 지원 · 일정의 담당 고르기에 영업 인력과 함께 나오고(CS 지원은 CS팀 먼저), 영업 현황 · 담당자별 집계에는 들어가지 않아요. 앱에 로그인하려면 위 「사용자(계정) 등록」에 메일도 넣어 주세요. (시트 「목록」 탭 「CS 인력」 칸)</p>' + editor('CS 인력') + '</section>' : '') +
         '<section class="sbox"><h3>고르기 목록</h3><p class="hint">입력 창의 고르기 상자에 나오는 값이에요(시트 「목록」 탭). 유지보수 상태 · 캘린더는 화면 계산에 쓰여 여기서는 못 바꿔요.</p>' +
@@ -2413,7 +2435,7 @@
           }).then(function (k) { toast('바꿨어요' + (k ? ' — 다른 탭 ' + k + '곳도' : '')); showSettings() }, fail)
         }
       }
-      usersWire()
+      usersWire(); mailBox()
       $('#setList').onchange = function () { PREF.setList = this.value; savePref(); showSettings() }
       $('#saveProb').onclick = function () {
         var pc = colA(d['단계'].head.indexOf('확률(%)'))
@@ -2554,6 +2576,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
