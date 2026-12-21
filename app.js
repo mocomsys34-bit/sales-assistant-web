@@ -756,7 +756,7 @@
           var plan = xs = xs.filter(function (r) { return (!oy || String(r['사업연도']) === oy) && (!ow || r['담당 영업'] === ow) })
           xs = xs.filter(function (r) { return os === 'open' ? OPEN.indexOf(r['단계']) >= 0 : !os || r['단계'] === os })
         }
-        if (tab === '계약') { var ks = $('#kst').value; if (ks) xs = xs.filter(function (r) { return r._s === '납품 중' && (ks === 'late' ? r._late : !r._late) })  // (구축 중 = 아직 계약 기간 · 검수 지연 = 종료일 지남 — 따로) }
+        if (tab === '계약') { var ks = $('#kst').value; if (ks) xs = xs.filter(function (r) { return r._s === '납품 중' && (ks === 'late' ? r._late : !r._late) }) }
         if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs }) }
         if (tab === '유지보수' || tab === '고객') {
           var ms = $('#mst').value, mstat = function (r) { return tab === '고객' ? r._m : (r._s || r['상태'] || '미계약') }
