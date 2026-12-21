@@ -1721,8 +1721,9 @@
   }
   // 제품 분류 — 「목록」 탭 「제품」 칸의 분류와 같은 이름. 예전에 손으로 적은 값(「보안파일서버V10」 · 「문서중앙화」)도 이름으로 맞춘다.
   // 제품 칸이 비었거나 숫자(옛 엑셀의 버전 번호 「8」)뿐이면 계약명에서 찾는다
-  var PGROUPS = [['보안파일서버', /SFS|보안파일서버|웹하드|파일서버/i], ['문서중앙화', /Cloud|문서중앙화|클라우드/i], ['망연계 · 자료전송', /EZis|이지스|망연계|망간|자료전송|SFT/i],
-    ['부가 모듈', /S-?Filter|Capsule|Search|\bTC\b|대용량첨부|검출|통합결재/i], ['백업', /백업/], ['외부 전송 · 연계', /B2B|P2P|외부발송|발송시스템|파일전송|게이트/i], ['타사 · 기타', /SECUGIO|EDR|개발|용역|^기타$/i]]
+  // (2026-12-21 사용자 설명: 문서중앙화 = EZis-C, 클라우드 = Mpower Cloud(보안파일서버와 비슷한 클라우드), 논리적 망분리 = EZis-V · EZis-I — 지금은 EOS)
+  var PGROUPS = [['보안파일서버', /SFS|보안파일서버|웹하드|파일서버/i], ['문서중앙화', /EZis-?C|문서중앙화/i], ['클라우드', /Cloud|클라우드/i], ['논리적 망분리(EOS)', /EZis[-\s]?[VI]\b|EZisV|이지스브이|망분리/i],
+    ['부가 모듈', /S-?Filter|Capsule|Search|\bTC\b|대용량첨부|검출|통합결재/i], ['백업', /백업/], ['외부 전송 · 연계', /SFT|망간|자료전송|B2B|P2P|외부발송|발송시스템|파일전송|게이트/i], ['타사 · 기타', /SECUGIO|EDR|개발|용역|^기타$/i]]
   function prodGroups(r, tab) {
     var p = String(r['제품'] || '').trim(), name = String(r[tab === '유지보수' ? '유지보수 계약명' : '계약명'] || '')
     var hit = function (t) { return PGROUPS.filter(function (g) { return prodSplit(t).some(function (x) { return g[1].test(x) }) }).map(function (g) { return g[0] }) }
