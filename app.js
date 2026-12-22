@@ -1012,10 +1012,10 @@
   function billDoneList(day, all, head) {
     var xs = all.filter(function (r) { return billDone(r) && billDoneDay(r) === day }).sort(function (a, b) { return String(a['고객명']).localeCompare(String(b['고객명'])) })
     var d = document.createElement('div'); d.className = 'sheet form'
-    d.innerHTML = '<div class="card"><div class="fh"><h3>' + esc(day.length === 10 ? korDate(day) : day + ' (날짜 미정)') + ' 발행 완료 — ' + xs.length + '건 · ' + esc(wonx(sumOf(xs, '금액(원)'))) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
-      '<p class="hint">줄을 누르면 발행일을 바꾸거나 발행 전으로 되돌릴 수 있어요.</p><div class="tblwrap"><table class="tbl"><tr><th>고객명</th><th>회차</th><th>금액</th><th>예정일</th><th>발행일</th><th>상태</th></tr>' +
+    d.innerHTML = '<div class="card wide"><div class="fh"><h3>' + esc(day.length === 10 ? korDate(day) : day + ' (날짜 미정)') + ' 발행 완료 — ' + xs.length + '건 · ' + esc(wonx(sumOf(xs, '금액(원)'))) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
+      '<p class="hint">줄을 누르면 발행일을 바꾸거나 발행 전으로 되돌릴 수 있어요.</p><div class="tblwrap"><table class="tbl fit"><tr><th>고객명</th><th>회차</th><th class="num">금액</th><th>예정일</th><th>발행일</th><th>상태</th></tr>' +
       xs.map(function (r) { var due = String(r['청구 예정일'] || ''), iss = String(r['발행일'] || '').slice(0, 10)
-        return '<tr data-row="' + r._row + '" style="cursor:pointer"><td>' + esc(r['고객명']) + '</td><td>' + esc(r['회차'] || '') + '</td><td>' + wonx(r['금액(원)']) + '</td><td>' + esc(due) + '</td><td>' + (iss ? esc(iss) + (due.length === 10 && iss > due ? ' <span class="late">(늦게)</span>' : '') : '<span class="muted">없음</span>') + '</td><td>' + esc(r['상태']) + '</td></tr>' }).join('') +
+        return '<tr data-row="' + r._row + '" style="cursor:pointer"><td>' + esc(r['고객명']) + '</td><td>' + esc(r['회차'] || '') + '</td><td class="num">' + wonx(r['금액(원)']) + '</td><td>' + esc(due) + '</td><td>' + (iss ? esc(iss) + (due.length === 10 && iss > due ? ' <span class="late">(늦게)</span>' : '') : '<span class="muted">없음</span>') + '</td><td>' + esc(r['상태']) + '</td></tr>' }).join('') +
       '</table></div></div>'
     document.body.appendChild(d)
     d.querySelector('table').onclick = function (e) { var tr = e.target.closest('tr[data-row]'); if (!tr) return; var r = xs.filter(function (x) { return String(x._row) === tr.getAttribute('data-row') })[0]; if (r) { d.remove(); billEdit(r, function () { showTab('수금') }) } }
@@ -1245,7 +1245,7 @@
         (site.length ? '<div class="infobox site"><b>🌐 사이트에서 검수 먼저</b>' + site.map(function (p) { return '<div><b>' + esc(p[0]['고객명']) + '</b>' + (billKind(p[1]).rev ? ' <span class="tag rev">역발행</span>' : '') + ' — ' + esc(p[1]['검수 · 발행 사이트'] || '') + '</div>' }).join('') + '</div>' : '') +
         (rev.length ? '<div class="infobox rev"><b>↩ 역발행 ' + rev.length + '건</b>' + rev.map(function (p) { return '<div>' + esc(p[0]['고객명']) + ' · ' + esc(p[1]['계약사'] || '협력업체 미기재') + ' · <span class="tag rev">역발행</span> ' + esc(wonx(p[0]['금액(원)'])) + '</div>' }).join('') + '<div class="muted">역발행 건은 발행 요청 문안에서 뺐어요.</div></div>' : '') +
         '<textarea id="billTxt" rows="18" class="billtxt">' + esc(text) + '</textarea>' +
-        '<table class="tbl">' + xs.map(function (r) { return '<tr><td>' + esc(r['고객명']) + '</td><td class="wrap">' + esc(r['건명']) + '</td><td class="num">' + esc(Number(r['금액(원)'] || 0).toLocaleString('ko-KR')) + '</td></tr>' }).join('') +
+        '<table class="tbl fit">' + xs.map(function (r) { return '<tr><td>' + esc(r['고객명']) + '</td><td class="wrap">' + esc(r['건명']) + '</td><td class="num">' + esc(Number(r['금액(원)'] || 0).toLocaleString('ko-KR')) + '</td></tr>' }).join('') +
         '<tr class="tot"><td>합계</td><td></td><td class="num">' + total.toLocaleString('ko-KR') + '</td></tr></table>' +
         doneBox(xs.concat(rev.map(function (p) { return p[0] }))) +
         '<div class="row"><button id="bClose">닫기</button><button class="primary" id="bCopy">문안 복사</button></div>'
