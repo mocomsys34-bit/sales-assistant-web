@@ -849,6 +849,7 @@
         Array.prototype.forEach.call($('#billMode').children, function (x) { x.classList.toggle('on', x === b) }); draw() }
       $('#cards').onclick = function (e) {
         var nav = e.target.closest('[data-mon]'); if (nav) { calMonth = nav.getAttribute('data-mon'); draw(); return }
+        var b1 = e.target.closest('[data-bone]'); if (b1 && tab === '수금') { var r1 = rows.filter(function (x) { return String(x._row) === b1.getAttribute('data-bone') })[0]; if (r1) billEdit(r1, function () { showTab('수금') }); return }
         var bo = e.target.closest('[data-bdone]'); if (bo && tab === '수금') { billDoneList(bo.getAttribute('data-bdone'), rows, t.head); return }
         var bd = e.target.closest('[data-bday]'); if (bd && tab === '수금') { billDay(bd.getAttribute('data-bday'), rows); return }
         var dd = e.target.closest('.cd[data-day]'); if (dd && !e.target.closest('.ev')) { openForm(tab, t.head, null, preset(dd.getAttribute('data-day'))); return }
@@ -940,17 +941,84 @@
   function billTodo(r) { return r['상태'] === '발행 전' || r['상태'] === '청구 전' }
   function billDone(r) { return r['상태'] === '발행 완료' || r['상태'] === '수금 완료' }
   function billDoneDay(r) { var p = String(r['발행일'] || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(p) ? p : String(r['청구 예정일'] || '') }
+  // 건 하나 고치기 — 발행 완료(발행일 고르기) · 발행 예정일 바꾸기 · 발행 전으로 되돌리기
+  //  예정일을 직접 바꾸면 「발행일 기준」을 비워 공휴일 자동 이동(tools/holidays.py)이 다시 옮기지 않게 한다.
+  //  변경기록 글 「발행 예정일 직접 변경: A → B」 는 tools/check_bills.py 가 읽는다(엑셀과 날짜가 달라도 의도한 차이로) — 글을 바꾸면 거기도 같이
+  function billPlan(r, mode, day) {
+    var due = String(r['청구 예정일'] || ''), iss = String(r['발행일'] || '').slice(0, 10), who = ' (' + r['고객명'] + ' ' + (r['회차'] || due) + ')'
+    if (mode !== 'undo' && !/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return { err: '날짜를 골라 주세요' }
+    if (mode === 'done') {
+      if (billDone(r)) return day === iss ? { err: '발행일이 그대로예요' } : { set: { '발행일': day }, log: '고침: 발행일 ' + (iss || '(빈칸)') + ' → ' + day + who }
+      return { set: { '상태': '발행 완료', '발행일': day }, log: '고침: 상태 ' + r['상태'] + ' → 발행 완료 · 발행일=' + day + who }
+    }
+    if (mode === 'due') return day === due ? { err: '예정일이 그대로예요' } : { set: { '청구 예정일': day, '발행일 기준': '' }, log: '발행 예정일 직접 변경: ' + (due || '(빈칸)') + ' → ' + day + who }
+    if (mode === 'undo') return r['상태'] === '발행 완료' ? { set: { '상태': '발행 전', '발행일': '' }, log: '고침: 상태 발행 완료 → 발행 전 · 발행일 ' + (iss || '(빈칸)') + ' 지움' + who } : { err: '발행 완료인 건만 되돌릴 수 있어요' }
+    return { err: '무엇을 할지 골라 주세요' }
+  }
+  function sameBill(a, b) { return !!(a && b) && ['고객명', '건명', '회차', '금액(원)', '청구 예정일', '상태', '발행일'].every(function (k) { return String(a[k] == null ? '' : a[k]) === String(b[k] == null ? '' : b[k]) }) }
+  // 저장 직전에 시트를 다시 읽어 같은 줄인지 본다(그사이 줄이 밀리거나 남이 고쳤으면 쓰지 않는다)
+  function billFresh(rs) {
+    return readFresh(['수금']).then(function (d) {  // (읽어 둔 것 45초 말고 늘 새로)
+      var t = d['수금'], bad = rs.filter(function (r) { return !sameBill(r, t.rows.filter(function (x) { return x._row === r._row })[0]) })
+      if (bad.length) throw new Error('그사이 시트가 바뀌었어요(' + bad[0]['고객명'] + ') — 새로고침한 뒤 다시 해 주세요')
+      return t.head
+    })
+  }
+  function billEdit(r, done) {
+    var isDone = billDone(r), due = String(r['청구 예정일'] || ''), iss = String(r['발행일'] || '').slice(0, 10), full = due.length === 10
+    var d = document.createElement('div'); d.className = 'sheet form'
+    var opt = function (v, t, on) { return '<label class="bopt"><input type="radio" name="bmode" value="' + v + '"' + (on ? ' checked' : '') + '> ' + t + '</label>' }
+    d.innerHTML = '<div class="card" style="max-width:440px"><div class="fh"><h3>' + esc(r['고객명']) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
+      '<p class="muted">' + esc(r['회차'] || r['건명'] || '') + ' · ' + esc(Number(r['금액(원)'] || 0).toLocaleString('ko-KR')) + '원 · <b>' + esc(r['상태']) + '</b><br>발행 예정일 ' + esc(due || '없음') + (isDone ? ' · 발행일 ' + esc(iss || '없음') : '') + ' · 수금 탭 ' + r._row + '행</p>' +
+      '<div class="bopts">' + (isDone ? opt('done', '발행일 바꾸기', true) + (r['상태'] === '발행 완료' ? opt('undo', '발행 전으로 되돌리기') : '') : opt('done', '발행 완료 — 실제 발행한 날', true) + opt('due', '아직 발행 전 — 발행 예정일 바꾸기')) + '</div>' +
+      '<div class="fld" id="beBox"><label for="beDay">발행일</label><input id="beDay" type="date" min="2000-01-01" max="2099-12-31"></div><div class="row left" id="beQuick"></div><p class="hint" id="beHint"></p>' +
+      '<div class="row"><button id="beCancel">취소</button><button class="primary" id="beSave">저장</button></div></div>'
+    document.body.appendChild(d)
+    var mode = function () { return d.querySelector('[name=bmode]:checked').value }, inp = $('#beDay', d)
+    var hint = function () {
+      var m = mode(), v = inp.value, x = [], w = v ? new Date(v + 'T00:00:00').getDay() : 1
+      if (m === 'undo') x.push('상태가 「발행 전」이 되고 발행일이 지워져요. 엑셀에 색이 칠해져 있으면 한 시간 안에 다시 발행 완료로 바뀌니 색도 지워 주세요.')
+      else if (v && (w === 0 || w === 6 || HOLS[v])) x.push('⚠ 고른 날은 ' + (HOLS[v] || '주말') + '이에요.')
+      if (m === 'done' && v > today()) x.push('⚠ 오늘보다 뒤 날짜예요.')
+      if (m === 'due') { x.push('직접 정한 날짜라 공휴일이 바뀌어도 저절로 옮기지 않아요.'); if (full && v && v.slice(0, 7) !== due.slice(0, 7)) x.push('⚠ 달이 바뀌어요 — 발행 요청 문안의 품명(몇 월분)을 꼭 확인해 주세요.') }
+      $('#beHint', d).textContent = x.join(' ')
+    }
+    var sync = function () {
+      var m = mode(), qs = m === 'done' ? [['오늘', today()]].concat(full ? [['예정일 ' + due.slice(5).replace('-', '/'), due]] : []) : []
+      $('#beBox', d).style.display = m === 'undo' ? 'none' : ''
+      $('#beBox label', d).textContent = m === 'due' ? '새 발행 예정일' : '발행일'
+      inp.value = m === 'due' ? (full ? due : today()) : isDone && iss ? iss : today()
+      $('#beQuick', d).innerHTML = qs.map(function (q) { return '<button type="button" data-q="' + q[1] + '">' + esc(q[0]) + '</button>' }).join('')
+      hint()
+    }
+    d.querySelector('.bopts').onchange = sync; inp.oninput = hint
+    $('#beQuick', d).onclick = function (e) { var b = e.target.closest('[data-q]'); if (b) { inp.value = b.getAttribute('data-q'); hint() } }
+    $('#beCancel', d).onclick = function () { d.remove() }
+    $('#beSave', d).onclick = function () {
+      var m = mode(), v = inp.value, p = billPlan(r, m, v), btn = this; if (p.err) { toast(p.err); return }
+      if (m === 'done' && v > today() && !confirm('발행일이 오늘보다 뒤예요(' + v + '). 그대로 저장할까요?')) return
+      btn.disabled = true
+      billFresh([r]).then(function (head) {
+        if (head.indexOf('발행일') < 0) throw new Error('「수금」 탭에 「발행일」 칸이 없어요')
+        return store.update('수금', head, [{ row: r._row, set: p.set, log: p.log }])
+      }).then(function () {
+        Object.keys(p.set).forEach(function (k) { r[k] = p.set[k] }); lists = null; d.remove()
+        toast(r['고객명'] + (m === 'due' ? ' 발행 예정일 ' + v : m === 'undo' ? ' 발행 전으로 되돌렸어요' : ' 발행 완료 · 발행일 ' + v)); if (done) done()
+      }, function (e) { btn.disabled = false; if (e.message !== 'auth') toast('저장하지 못했어요 — ' + e.message) })
+    }
+    sync(); return d
+  }
   // 그날 발행 완료 목록 — 줄을 누르면 고치기(발행일 바꾸기 등)
   function billDoneList(day, all, head) {
     var xs = all.filter(function (r) { return billDone(r) && billDoneDay(r) === day }).sort(function (a, b) { return String(a['고객명']).localeCompare(String(b['고객명'])) })
     var d = document.createElement('div'); d.className = 'sheet form'
-    d.innerHTML = '<div class="card"><div class="fh"><h3>' + esc(day.length === 10 ? korDate(day) : day + ' (날짜 미정)') + ' 발행 완료 — ' + xs.length + '건 · ' + esc(money(sumOf(xs, '금액(원)'))) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
-      '<p class="hint">줄을 누르면 고칠 수 있어요(발행일이 틀렸으면 「발행일」 칸만 바꾸면 돼요).</p><div class="tblwrap"><table class="tbl"><tr><th>고객명</th><th>회차</th><th>금액</th><th>예정일</th><th>발행일</th><th>상태</th></tr>' +
+    d.innerHTML = '<div class="card"><div class="fh"><h3>' + esc(day.length === 10 ? korDate(day) : day + ' (날짜 미정)') + ' 발행 완료 — ' + xs.length + '건 · ' + esc(wonx(sumOf(xs, '금액(원)'))) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
+      '<p class="hint">줄을 누르면 발행일을 바꾸거나 발행 전으로 되돌릴 수 있어요.</p><div class="tblwrap"><table class="tbl"><tr><th>고객명</th><th>회차</th><th>금액</th><th>예정일</th><th>발행일</th><th>상태</th></tr>' +
       xs.map(function (r) { var due = String(r['청구 예정일'] || ''), iss = String(r['발행일'] || '').slice(0, 10)
-        return '<tr data-row="' + r._row + '" style="cursor:pointer"><td>' + esc(r['고객명']) + '</td><td>' + esc(r['회차'] || '') + '</td><td>' + money(r['금액(원)']) + '</td><td>' + esc(due) + '</td><td>' + (iss ? esc(iss) + (due.length === 10 && iss > due ? ' <span class="late">(늦게)</span>' : '') : '<span class="muted">없음</span>') + '</td><td>' + esc(r['상태']) + '</td></tr>' }).join('') +
+        return '<tr data-row="' + r._row + '" style="cursor:pointer"><td>' + esc(r['고객명']) + '</td><td>' + esc(r['회차'] || '') + '</td><td>' + wonx(r['금액(원)']) + '</td><td>' + esc(due) + '</td><td>' + (iss ? esc(iss) + (due.length === 10 && iss > due ? ' <span class="late">(늦게)</span>' : '') : '<span class="muted">없음</span>') + '</td><td>' + esc(r['상태']) + '</td></tr>' }).join('') +
       '</table></div></div>'
     document.body.appendChild(d)
-    d.querySelector('table').onclick = function (e) { var tr = e.target.closest('tr[data-row]'); if (!tr) return; var r = xs.filter(function (x) { return String(x._row) === tr.getAttribute('data-row') })[0]; if (r) { d.remove(); openForm('수금', head, r) } }
+    d.querySelector('table').onclick = function (e) { var tr = e.target.closest('tr[data-row]'); if (!tr) return; var r = xs.filter(function (x) { return String(x._row) === tr.getAttribute('data-row') })[0]; if (r) { d.remove(); billEdit(r, function () { showTab('수금') }) } }
     return d
   }
   // 날짜가 지났는데 발행 완료가 안 된 계산서는 오늘(주말 · 공휴일이면 다음 평일) 칸에 같이 보인다 — 시트의 청구 예정일은 그대로 둔다(화면에서만 미룸)
@@ -960,7 +1028,7 @@
   function billLate(r, now) { var d = String(r['청구 예정일'] || ''); return billTodo(r) && d.length === 10 && billShow(r, now) !== d }
   function billSum(xs) {
     var up = xs.filter(function (r) { return billTodo(r) && !billLate(r) && String(r['청구 예정일']) >= today() }), late = xs.filter(function (r) { return billLate(r) })
-    return '앞으로 발행 ' + up.length + '건 · ' + money(sumOf(up, '금액(원)')) + (late.length ? ' <span class="late">· 날짜 지났는데 발행 전 ' + late.length + '건 ' + money(sumOf(late, '금액(원)')) + ' → ' + esc(korDate(bizDay(today()))) + ' 칸에 같이 보여요</span>' : '') + ' <span class="muted">· 날짜를 누르면 발행 요청 문안</span>'
+    return '앞으로 발행 ' + up.length + '건 · ' + money(sumOf(up, '금액(원)')) + (late.length ? ' <span class="late">· 날짜 지났는데 발행 전 ' + late.length + '건 ' + money(sumOf(late, '금액(원)')) + ' → ' + esc(korDate(bizDay(today()))) + ' 칸에 같이 보여요</span>' : '') + ' <span class="muted">· 날짜를 누르면 발행 요청 문안, 고객 이름을 누르면 발행 완료 · 날짜 바꾸기</span>'
   }
   function billGrid(xs) {
     var ym = calMonth || thisMonth(), y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7))
@@ -969,13 +1037,18 @@
     var by = {}; xs.forEach(function (r) { var d = billShow(r); if (billTodo(r) && d.slice(0, 7) === ym) (by[d.length === 10 ? d : ym] = by[d.length === 10 ? d : ym] || []).push(r) })
     // 발행 완료도 달력에 — 발행일 칸(없으면 청구 예정일 칸)에 「✓ 완료 N건」. 「발행 전만」 을 켜면 안 보인다
     var dn = {}; xs.forEach(function (r) { if (!billDone(r)) return; var d = billDoneDay(r); if (d.slice(0, 7) === ym) (dn[d.length === 10 ? d : ym] = dn[d.length === 10 ? d : ym] || []).push(r) })
-    var doneTag = function (key) { var b = dn[key] || []; return b.length ? '<div class="bdone" data-bdone="' + key + '" title="' + esc(b.map(function (r) { return r['고객명'] }).join(', ')) + '">✓ 완료 ' + b.length + '건 ' + money(sumOf(b, '금액(원)')) + '</div>' : '' }
+    // 고객 이름을 누르면 그 건 하나 고치기(billEdit), 「외 N곳」 · 건수를 누르면 그날 전체
+    var names = function (b, key, dn1) {
+      return b.slice(0, 3).map(function (r) { var lt = !dn1 && billLate(r); return '<div class="bn one' + (lt ? ' late' : '') + (dn1 ? ' ok' : '') + '" data-bone="' + r._row + '" title="' + esc(r['고객명']) + ' — 눌러서 ' + (dn1 ? '발행일 바꾸기' : '발행 완료 · 날짜 바꾸기') + '">' + esc(r['고객명']) + (lt ? ' (' + Number(String(r['청구 예정일']).slice(5, 7)) + '/' + Number(String(r['청구 예정일']).slice(8, 10)) + '~)' : '') + '</div>' }).join('') +
+        (b.length > 3 ? '<div class="bn muted"' + (dn1 ? ' data-bdone="' + key + '"' : '') + '>외 ' + (b.length - 3) + '곳</div>' : '')
+    }
+    var doneTag = function (key) { var b = dn[key] || []; return b.length ? '<div class="bdone" data-bdone="' + key + '" title="' + esc(b.map(function (r) { return r['고객명'] }).join(', ')) + '">✓ 완료 ' + b.length + '건 ' + money(sumOf(b, '금액(원)')) + '</div>' + names(b, key, true) : '' }
     var cell = function (key, label) {
       var b = by[key] || []; if (!b.length) return label + doneTag(key)
       var lt = b.filter(function (r) { return billLate(r) })
       return label + '<div class="bev' + (lt.length ? ' late' : '') + '" data-bday="' + key + '"' + (lt.length ? ' title="날짜가 지났는데 발행 완료가 안 된 ' + lt.length + '건이 이 날로 미뤄져 있어요"' : '') + '><b>' + b.length + '건</b> ' + money(sumOf(b, '금액(원)')) + '</div>' +
         (lt.length ? '<div class="bn late">밀린 ' + lt.length + '건 포함</div>' : '') +
-        b.slice(0, 3).map(function (r) { return '<div class="bn' + (billLate(r) ? ' late' : '') + '">' + esc(r['고객명']) + (billLate(r) ? ' (' + Number(String(r['청구 예정일']).slice(5, 7)) + '/' + Number(String(r['청구 예정일']).slice(8, 10)) + '~)' : '') + '</div>' }).join('') + (b.length > 3 ? '<div class="bn muted">외 ' + (b.length - 3) + '곳</div>' : '') + doneTag(key)
+        names(b, key) + doneTag(key)
     }
     var h = calHead(ym, ' 계산서 발행') +
       (by[ym] || dn[ym] ? '<div class="nodate">' + cell(ym, '<b>날짜 미정</b> <span class="muted">(엑셀에 발행일 없음)</span>') + '</div>' : '') + '<div class="grid bill">' +
@@ -1088,16 +1161,18 @@
     return h
   }
   // 발행 완료 표시 — 「수금」 탭 상태 = 발행 완료, 발행일 = 오늘. 엑셀(투트랙)은 사람이 색을 칠한다(거꾸로 엑셀 색은 1시간마다 시트로 — tools/xls_paid.py)
+  // 원 단위까지 그대로(만 · 억으로 줄이지 않음) — 발행 완료를 누르는 곳은 금액이 정확해야 한다
+  function wonx(v) { return (Number(v) || 0).toLocaleString('ko-KR') + '원' }
   function doneBox(rs) {
     if (!rs.length) return ''
-    return '<div class="donebox"><b>발행했으면 눌러 주세요</b> <span class="muted">— 시트 「수금」 상태가 「발행 완료」가 되고 발행일이 남아요</span>' +
-      rs.map(function (r) { return '<div class="drow"><span>' + esc(r['고객명']) + ' · ' + esc(money(r['금액(원)'])) + '</span><button data-done="' + r._row + '">발행 완료</button></div>' }).join('') +
+    return '<div class="donebox"><b>발행했으면 눌러 주세요</b> <span class="muted">— 시트 「수금」 상태가 「발행 완료」가 되고 발행일이 남아요</span><div class="drow"><label for="bIss">발행일</label><input type="date" id="bIss" min="2000-01-01" max="2099-12-31" value="' + today() + '"></div>' +
+      rs.map(function (r) { return '<div class="drow"><span>' + esc(r['고객명']) + ' · ' + esc(wonx(r['금액(원)'])) + '</span><span><button data-bedit="' + r._row + '" title="발행일 · 발행 예정일 바꾸기">날짜 바꾸기</button> <button data-done="' + r._row + '">발행 완료</button></span></div>' }).join('') +
       (rs.length > 1 ? '<div class="drow"><span></span><button class="primary" data-done="' + rs.map(function (r) { return r._row }).join(',') + '">모두 발행 완료(' + rs.length + '건)</button></div>' : '') + '</div>'
   }
-  function markIssued(rs, head) {
-    return store.update('수금', head, rs.map(function (r) {
-      return { row: r._row, set: { '상태': '발행 완료', '발행일': today() }, log: '고침: 상태 ' + r['상태'] + ' → 발행 완료 · 발행일=' + today() + ' (' + r['고객명'] + ' ' + r['청구 예정일'] + ')' }
-    }))
+  function markIssued(rs, day) {
+    return billFresh(rs).then(function (head) { return store.update('수금', head, rs.map(function (r) {
+      var p = billPlan(r, 'done', day); return { row: r._row, set: p.set, log: p.log }
+    })) })
   }
   // ---------- 데이터 저장 창구(store) ----------
   // 새 기능은 시트를 직접 부르지 않고 이 창구로 쓴다 — 나중에 별도 DB(서버 API)로 옮길 때 이 안만 바꾸면 되게.
@@ -1163,12 +1238,12 @@
         return '계약사 : ' + who + '\n날   짜 : ' + korDate(billOrigDate(r)) + '\n금   액 : ' + amt.toLocaleString('ko-KR') + '원(' + vat.label + ')\n품   명 : ' + (it.text || r['고객명'] + ' 유지보수') + '\n담당자 : ' + tel + extra
       })
       var text = 'Mpower 유지보수 세금계산서 발행 요청 드립니다.\n\n' + blocks.join('\n\n')
-      d.querySelector('.card').innerHTML = '<div class="fh"><h3>' + esc(korDate(day)) + ' 발행 요청 — ' + xs.length + '건 · ' + esc(money(total)) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
+      d.querySelector('.card').innerHTML = '<div class="fh"><h3>' + esc(korDate(day)) + ' 발행 요청 — ' + xs.length + '건 · ' + esc(wonx(total)) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
         '<p class="muted">금액은 「수금」 탭 그대로(VAT 포함 · 별도는 메모의 같은 금액 표기대로) · 계약사 · 품명 · 담당자는 유지보수 탭 「발행 방법」에서 · 품명의 월 · 분기는 이번 계산서에 맞춰 바꿨어요. 보내기 전에 한 번 훑어 주세요.</p>' +
         (function () { var lt = all.filter(function (r) { return billShow(r) === day && billLate(r) }); return lt.length ? '<div class="warnbox late">⏰ 날짜가 지났는데 발행 완료가 안 된 ' + lt.length + '건이 이 날로 미뤄져 있어요(문안 날짜는 원래 발행일): ' + lt.map(function (r) { return esc(r['고객명']) + ' ' + esc(String(r['청구 예정일']).slice(5).replace('-', '/')) }).join(' · ') + '</div>' : '' })() +
         (warns.length ? '<div class="warnbox">' + warns.map(function (w) { return '<div>⚠ ' + esc(w) + '</div>' }).join('') + '</div>' : '') +
         (site.length ? '<div class="infobox site"><b>🌐 사이트에서 검수 먼저</b>' + site.map(function (p) { return '<div><b>' + esc(p[0]['고객명']) + '</b>' + (billKind(p[1]).rev ? ' <span class="tag rev">역발행</span>' : '') + ' — ' + esc(p[1]['검수 · 발행 사이트'] || '') + '</div>' }).join('') + '</div>' : '') +
-        (rev.length ? '<div class="infobox rev"><b>↩ 역발행 ' + rev.length + '건</b>' + rev.map(function (p) { return '<div>' + esc(p[0]['고객명']) + ' · ' + esc(p[1]['계약사'] || '협력업체 미기재') + ' · <span class="tag rev">역발행</span> ' + esc(money(p[0]['금액(원)'])) + '</div>' }).join('') + '<div class="muted">역발행 건은 발행 요청 문안에서 뺐어요.</div></div>' : '') +
+        (rev.length ? '<div class="infobox rev"><b>↩ 역발행 ' + rev.length + '건</b>' + rev.map(function (p) { return '<div>' + esc(p[0]['고객명']) + ' · ' + esc(p[1]['계약사'] || '협력업체 미기재') + ' · <span class="tag rev">역발행</span> ' + esc(wonx(p[0]['금액(원)'])) + '</div>' }).join('') + '<div class="muted">역발행 건은 발행 요청 문안에서 뺐어요.</div></div>' : '') +
         '<textarea id="billTxt" rows="18" class="billtxt">' + esc(text) + '</textarea>' +
         '<table class="tbl">' + xs.map(function (r) { return '<tr><td>' + esc(r['고객명']) + '</td><td class="wrap">' + esc(r['건명']) + '</td><td class="num">' + esc(Number(r['금액(원)'] || 0).toLocaleString('ko-KR')) + '</td></tr>' }).join('') +
         '<tr class="tot"><td>합계</td><td></td><td class="num">' + total.toLocaleString('ko-KR') + '</td></tr></table>' +
@@ -1180,14 +1255,19 @@
         b.onclick = function () {
           var ids = b.getAttribute('data-done').split(',').map(Number), pick2 = all.filter(function (r) { return ids.indexOf(r._row) >= 0 && billTodo(r) })
           if (!pick2.length) return
-          if (ids.length > 1 && !confirm(pick2.length + '건을 「발행 완료」로 바꿀까요?\n(엑셀에도 색을 칠해 주세요 — 엑셀은 자동으로 바뀌지 않아요)')) return
+          var iday = $('#bIss', d).value; if (!/^\d{4}-\d{2}-\d{2}$/.test(iday)) { toast('발행일을 골라 주세요'); return }
+          if (iday > today() && !confirm('발행일이 오늘보다 뒤예요(' + iday + '). 그대로 할까요?')) return
+          if (ids.length > 1 && !confirm(pick2.length + '건을 「발행 완료」(발행일 ' + iday + ')로 바꿀까요?\n(엑셀에도 색을 칠해 주세요 — 엑셀은 자동으로 바뀌지 않아요)')) return
           b.disabled = true
-          markIssued(pick2, BH).then(function () {
-            pick2.forEach(function (r) { r['상태'] = '발행 완료'; r['발행일'] = today() })
+          markIssued(pick2, iday).then(function () {
+            pick2.forEach(function (r) { r['상태'] = '발행 완료'; r['발행일'] = iday })
             d.querySelectorAll('[data-done]').forEach(function (x) { var ok = x.getAttribute('data-done').split(',').map(Number).every(function (n) { return ids.indexOf(n) >= 0 }); if (ok) { x.disabled = true; x.textContent = '✓ 발행 완료' } })
             changed = true; toast(pick2.length + '건 발행 완료로 바꿨어요 — 엑셀에도 색을 칠해 주세요'); lists = null
           }, function (e) { b.disabled = false; if (e.message !== 'auth') toast('바꾸지 못했어요 — ' + e.message) })
         }
+      })
+      d.querySelectorAll('[data-bedit]').forEach(function (b) {
+        b.onclick = function () { var r = all.filter(function (x) { return String(x._row) === b.getAttribute('data-bedit') })[0]; if (r) billEdit(r, function () { d.remove(); showTab('수금') }) }
       })
       $('#bCopy', d).onclick = function () {
         var t = $('#billTxt', d); t.select()
@@ -2760,6 +2840,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
