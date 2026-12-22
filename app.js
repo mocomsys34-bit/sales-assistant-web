@@ -653,16 +653,20 @@
     var o = Array.prototype.filter.call(el.options, function (x) { return x.defaultSelected })[0] || el.options[0]; return o ? o.value : ''
   }
   function fchanged(el) { return !el.disabled && (el.type === 'checkbox' ? el.checked : el.value) !== fdef(el) }
+  function fsegOff(f) { var b = f.querySelector('.seg button'); return !!b && !b.classList.contains('on') }
   function fmark(bar) {
-    var any = false
+    var any = 0
     Array.prototype.forEach.call(bar.querySelectorAll('.fitem'), function (f) {
-      var on = f.style.display !== 'none' && Array.prototype.some.call(f.querySelectorAll('select, input'), fchanged)
-      f.classList.toggle('on', on); any = any || on
+      var on = f.style.display !== 'none' && (fsegOff(f) || Array.prototype.some.call(f.querySelectorAll('select, input'), fchanged))
+      f.classList.toggle('on', on); if (on) any++
     })
     var b = bar.querySelector('#fclr'); if (b) b.style.display = any ? '' : 'none'
-    return any
+    // 휴대폰에서는 필터가 접혀 있다 — 단추에 고른 개수를 보여 걸러져 있는 줄 알게
+    var t = bar.parentNode && bar.parentNode.querySelector('#ftog'); if (t) { t.textContent = '필터' + (any ? ' ' + any : ''); t.classList.toggle('on', !!any) }
+    return !!any
   }
-  function freset(bar) { Array.prototype.forEach.call(bar.querySelectorAll('.fitem select, .fitem input'), function (el) { if (el.type === 'checkbox') el.checked = fdef(el); else el.value = fdef(el) }) }
+  var fOpen = {}  // 탭별 — 휴대폰에서 필터를 펼쳐 두었는지
+  function freset(bar) { Array.prototype.forEach.call(bar.querySelectorAll('.fitem'), function (f) { if (fsegOff(f)) f.querySelector('.seg button').click() }); Array.prototype.forEach.call(bar.querySelectorAll('.fitem select, .fitem input'), function (el) { if (el.type === 'checkbox') el.checked = fdef(el); else el.value = fdef(el) }) }
   function showTab(tab) {
     keepState(tab)
     var same = curTab === tab
@@ -737,10 +741,11 @@
       }
       fil = fil.replace(/<select\b[\s\S]*?<\/select>/g, function (s) { return '<span class="selw">' + s + '</span>' })
       var top = tab === '회의록' ? '<p class="hint">회의 녹음을 채팅의 📎 단추로 올리면 영업 비서가 받아써서 이 탭에 회의록을 남기고, 고객 · 이슈 · 영업기회도 등록합니다. 녹음 없이 적을 때는 「＋ 회의록 등록」.</p>' : ''
-      main.innerHTML = top + '<div class="list"><div class="tools">' + seg + '<input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' +
-        (tab === '영업기회' || tab === '고객' ? '<button id="bulk" class="addbtn">엑셀 일괄 등록</button>' : '') +
-        (XOUT[tab] ? '<button id="xlsOut" class="addbtn" title="지금 필터로 보이는 줄을 엑셀 파일로">⬇ 엑셀 받기</button>' : '') +
-        (FORM[tab] ? '<button class="primary addbtn" id="addRow">＋ ' + esc(ADDLABEL[tab] || '새로 입력') + '</button>' : '') + '</div>' + (fil ? '<div class="fbar">' + fil + '<button id="fclr" class="fclr" style="display:none" title="모든 필터를 처음 값으로">✕ 필터 초기화</button></div>' : '') + '<div id="sum"></div><div id="cards"></div></div>'
+      main.innerHTML = top + '<div class="list' + (fOpen[tab] ? ' fopen' : '') + '"><div class="tools' + (seg ? ' hasseg' : '') + '">' + seg + '<input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' +
+        (tab === '영업기회' || tab === '고객' ? '<button id="bulk" class="addbtn xtra">엑셀 일괄 등록</button>' : '') +
+        (XOUT[tab] ? '<button id="xlsOut" class="addbtn xtra" title="지금 필터로 보이는 줄을 엑셀 파일로">⬇ 엑셀 받기</button>' : '') +
+        (fil || XOUT[tab] || tab === '고객' || tab === '영업기회' ? '<button id="ftog" class="ftog" aria-expanded="' + !!fOpen[tab] + '">' + (fil ? '필터' : '더보기') + '</button>' : '') +
+        (FORM[tab] ? '<button class="primary addbtn" id="addRow" aria-label="' + esc(ADDLABEL[tab] || '새로 입력') + '">＋ <span class="lw">' + esc(ADDLABEL[tab] || '새로 입력') + '</span><span class="ls">입력</span></button>' : '') + '</div>' + (fil ? '<div class="fbar">' + fil + '<button id="fclr" class="fclr" style="display:none" title="모든 필터를 처음 값으로">✕ 필터 초기화</button></div>' : '') + '<div id="sum"></div><div id="cards"></div></div>'
       var saved = FST[tab] && FST[tab].v, pendSub = saved && saved.sub
       if (saved) Array.prototype.forEach.call(main.querySelectorAll(KEEP), function (el) {
         if (!el.id || !(el.id in saved) || el.id === 'sub') return
@@ -852,6 +857,7 @@
         // 글 칸은 입력할 때만 다시 그린다 — 칸을 벗어날 때(change) 또 그리면 누르던 카드가 새로 바뀌어 첫 클릭이 사라졌다
         if (el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio') el.oninput = redraw; else el.onchange = redraw
       })
+      if ($('#ftog')) $('#ftog').onclick = function () { fOpen[tab] = !fOpen[tab]; main.querySelector('.list').classList.toggle('fopen', fOpen[tab]); this.setAttribute('aria-expanded', !!fOpen[tab]) }
       if ($('#fclr')) $('#fclr').onclick = function () { freset(main.querySelector('.fbar')); redraw() }
       var preset = function (d) { return tab === '일정' ? { '캘린더': calKind === 'CS' ? 'CS' : '영업', '날짜': d || today() } : null }
       if ($('#addRow')) $('#addRow').onclick = function () { openForm(tab, t.head, null, preset()) }
@@ -1063,7 +1069,7 @@
   function billLate(r, now) { var d = String(r['청구 예정일'] || ''); return billTodo(r) && d.length === 10 && billShow(r, now) !== d }
   function billSum(xs) {
     var up = xs.filter(function (r) { return billTodo(r) && !billLate(r) && String(r['청구 예정일']) >= today() }), late = xs.filter(function (r) { return billLate(r) })
-    return '앞으로 발행 ' + up.length + '건 · ' + money(sumOf(up, '금액(원)')) + (late.length ? ' <span class="late">· 날짜 지났는데 발행 전 ' + late.length + '건 ' + money(sumOf(late, '금액(원)')) + ' → ' + esc(korDate(bizDay(today()))) + ' 칸에 같이 보여요</span>' : '') + ' <span class="muted">· 날짜를 누르면 발행 요청 문안, 고객 이름을 누르면 발행 완료 · 날짜 바꾸기</span>'
+    return '앞으로 발행 ' + up.length + '건 · ' + money(sumOf(up, '금액(원)')) + (late.length ? ' <span class="late">· 날짜 지났는데 발행 전 ' + late.length + '건 ' + money(sumOf(late, '금액(원)')) + ' → ' + esc(korDate(bizDay(today()))) + ' 칸에 같이 보여요</span>' : '') + ' <span class="muted tip">· 날짜를 누르면 발행 요청 문안, 고객 이름을 누르면 발행 완료 · 날짜 바꾸기</span>'
   }
   function billGrid(xs) {
     var ym = calMonth || thisMonth(), y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7))

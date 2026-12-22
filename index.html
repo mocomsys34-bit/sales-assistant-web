@@ -173,7 +173,7 @@
   .fitem.on { border-color: var(--blue) } .fitem.on .fk { background: #e4ecff; color: #1746c7; border-right-color: #c4d4ff }
   .fclr { height: 40px; padding: 0 12px; border: 0; background: none; color: var(--blue); font-size: 13.5px; font-weight: 600; white-space: nowrap }
   .tools .seg.small { flex: 0 0 auto }
-  @media (max-width: 759px) { .fitem { flex: 1 1 100% } .fitem .fk { flex: 0 0 96px } .fitem input[type=date] { flex: 1 1 0; width: auto; min-width: 0 } .tools .seg.small { flex: 1 1 100% } .tools .seg.small button { flex: 1 } }
+ 
   .bopts { display: grid; gap: 8px; margin: 10px 0 } .bopt { display: flex; align-items: center; gap: 8px; font-weight: 600 } .bopt input { width: auto; margin: 0 } #beQuick { justify-content: flex-start; margin: 6px 0 } .donebox input[type=date] { width: auto; margin: 0 }
   .bdone { font-size: 11px; background: #e8f4ec; color: #2d7a46; border-radius: 4px; padding: 1px 4px; margin-top: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   .bev + .bn, .bn { font-size: 11px; color: #4a5263; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -312,10 +312,27 @@
   .donebox { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f7f9fc } .donebox .drow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0 } .donebox .drow button { padding: 4px 10px; font-size: 13px }
   .mlist { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto }
   .mpick { text-align: left; padding: 10px 12px; line-height: 1.5 }
+  /* 휴대폰 — 위쪽을 얇게: 로고 한 줄, 찾기 · 필터 · 입력을 한 줄에, 필터와 엑셀 단추는 「필터」 를 눌렀을 때만 */
+  .ftog, .ls { display: none }
+  @media (max-width: 759px) {
+    .top { padding: 5px 12px 0 } .brand { flex-direction: row; align-items: center; gap: 6px } .brand b { padding-left: 0; margin-left: 0 } .top .icon.av { width: 28px; height: 28px; font-size: 12px }
+    nav { padding: 0 8px } nav button { padding: 7px 9px 8px } main { padding: 8px 10px }
+    .lw, .tip { display: none } .ls { display: inline }
+    .tools { gap: 6px; margin-bottom: 6px } .tools #find { flex: 1 1 45%; min-width: 0; height: 36px; order: 1 } .tools .ftog { display: inline-flex; align-items: center; order: 2 } .tools .addbtn { flex: 0 0 auto; order: 3 }
+    .tools .ftog, .tools .addbtn { height: 36px; padding: 0 12px; font-size: 13.5px; white-space: nowrap; border-radius: 10px } .ftog.on, .fopen .ftog { border-color: var(--blue); color: var(--blue); background: #eef3ff }
+    .tools .seg.small { flex: 1 1 60%; order: 0; margin: 0 } .tools .seg.small button { flex: 1; padding: 5px 6px; font-size: 13.5px; white-space: nowrap }
+    .tools.hasseg #addRow { order: 0 } .tools.hasseg #find { flex-basis: 60% }
+    .tools .xtra { display: none } .fopen .tools .xtra { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 40%; order: 9 }
+    .fbar { display: none; gap: 6px; margin-bottom: 8px } .fopen .fbar { display: flex }
+    .fitem { flex: 1 1 calc(50% - 3px); flex-direction: column; min-height: 0 } .fitem .fk { padding: 3px 10px; font-size: 11px; border-right: 0 } .fitem select { height: 31px; min-width: 0; width: 100%; padding-left: 10px } .fitem .selw { width: 100% }
+    .fitem .fv { min-height: 31px } .fitem .fv > label { padding: 0 10px } .fitem .fv { flex-wrap: wrap } .fitem input[type=date] { flex: 1 1 0; width: auto; min-width: 0; height: 31px } #fPer { flex-basis: 100% } #fPer .fv { flex-wrap: nowrap }
+    .fclr { height: 30px; padding: 0 6px } .fitem .seg { flex: 1 } .fitem .seg button { padding: 3px 6px }
+    #sum { margin-bottom: 6px; font-size: 13px } .calhead { margin: 2px 2px 6px } .tools #dMode { order: 0; margin: 0 } .tools #dSet { height: 32px; margin-left: 0 } .tools #dXls { height: 32px }
+  }
 </style>
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=81"></script>
+<script src="app.js?v=82"></script>
 </body>
 </html>
