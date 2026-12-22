@@ -628,7 +628,7 @@
   function sumOf(xs, k) { return xs.reduce(function (s, r) { return s + (Number(r[k]) || 0) }, 0) }
   // 탭마다 고른 필터 · 찾기 · 스크롤을 기억한다(고치기 · 지우기 뒤 다시 그려도, 다른 탭에 갔다 와도 그대로)
   var FST = {}, curTab = ''
-  var KEEP = '#find, .tools select, .tools input[type=checkbox], .filters select, .filters input[type=checkbox], .filters input[type=date]'
+  var KEEP = '#find, .fbar select, .fbar input[type=checkbox], .fbar input[type=date]'
   function keepState(tab) {
     var m = $('#main'); if (!m || curTab !== tab) return
     var v = {}; Array.prototype.forEach.call(m.querySelectorAll(KEEP), function (el) { if (el.id) v[el.id] = el.type === 'checkbox' ? el.checked : el.value })
@@ -641,6 +641,28 @@
     ms.forEach(function (r) { r._own = own[nk(r['고객명'])] || '' })
     return ms
   }
+  // 필터 한 칸 — 「이름표 | 값」. 이름표가 늘 보여 무엇을 고르는 칸인지 알 수 있다. 새 필터도 꼭 이걸로 만든다
+  function fitem(label, html, id) {
+    return '<span class="fitem"' + (id ? ' id="' + id + '"' : '') + ' role="group" aria-label="' + esc(label) + '"><b class="fk">' + esc(label) + '</b><span class="fv">' + html.replace(/<select\b/g, '<select aria-label="' + esc(label) + '"') + '</span></span>'
+  }
+  // 필터의 처음 값(화면을 처음 열었을 때) — 지금 값이 다르면 그 칸을 파랗게, 「필터 초기화」 를 보인다
+  function fdef(el) {
+    if (el.type === 'checkbox') return el.defaultChecked
+    if (el.tagName !== 'SELECT') return el.defaultValue
+    if (el.id === 'sub') return ''
+    var o = Array.prototype.filter.call(el.options, function (x) { return x.defaultSelected })[0] || el.options[0]; return o ? o.value : ''
+  }
+  function fchanged(el) { return !el.disabled && (el.type === 'checkbox' ? el.checked : el.value) !== fdef(el) }
+  function fmark(bar) {
+    var any = false
+    Array.prototype.forEach.call(bar.querySelectorAll('.fitem'), function (f) {
+      var on = f.style.display !== 'none' && Array.prototype.some.call(f.querySelectorAll('select, input'), fchanged)
+      f.classList.toggle('on', on); any = any || on
+    })
+    var b = bar.querySelector('#fclr'); if (b) b.style.display = any ? '' : 'none'
+    return any
+  }
+  function freset(bar) { Array.prototype.forEach.call(bar.querySelectorAll('.fitem select, .fitem input'), function (el) { if (el.type === 'checkbox') el.checked = fdef(el); else el.value = fdef(el) }) }
   function showTab(tab) {
     keepState(tab)
     var same = curTab === tab
@@ -671,48 +693,54 @@
       if (tab === '유지보수') rows.sort(function (a, b) { return LIVE(b) - LIVE(a) || String(a['종료일']).localeCompare(String(b['종료일'])) })
       if (tab === '수금') rows.sort(function (a, b) { return String(a['청구 예정일']).localeCompare(String(b['청구 예정일'])) })
       var main = $('#main')
-      var extra = ''
-      if (tab === '일정') extra = '<div class="seg" id="cal">' + ['영업', 'CS', '전체'].map(function (k) { return '<button data-k="' + k + '"' + (k === calKind ? ' class="on"' : '') + '>' + (k === '전체' ? '전체' : k + ' 캘린더') + '</button>' }).join('') + '</div>' +
-        '<div class="filters"><span class="seg small" id="calMode"><button data-m="month"' + (calMode === 'month' ? ' class="on"' : '') + '>달력</button><button data-m="list"' + (calMode === 'list' ? ' class="on"' : '') + '>목록</button></span>' +
-        '<label><input type="checkbox" id="mine" checked> 내 일정만</label><label title="유지보수 만료일 · 구축 중 계약의 종료일(검수 전)도 달력에"><input type="checkbox" id="autoEv" checked> 만료 · 구축 마감도</label><label class="pastOpt"><input type="checkbox" id="past"> 지난 일정도</label></div>'
+      // seg = 화면 바꾸기(달력 · 목록), fil = 필터 칸들
+      var seg = '', fil = '', opts = function (xs) { return xs.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[2] ? ' selected' : '') + '>' + esc(x[1]) + '</option>' }).join('') }
+      var sel = function (id, xs, dis) { return '<select id="' + id + '"' + (dis ? ' disabled' : '') + '>' + opts(xs) + '</select>' }
+      var modes = function (id, cur, xs) { return '<span class="seg small" id="' + id + '">' + xs.map(function (x) { return '<button data-m="' + x[0] + '"' + (cur === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>' }).join('') + '</span>' }
+      var same1 = function (xs) { return xs.map(function (x) { return [x, x] }) }, ALL = [['', '전체']]
+      if (tab === '일정') {
+        seg = modes('calMode', calMode, [['month', '달력'], ['list', '목록']])
+        fil = fitem('캘린더', '<span class="seg small" id="cal">' + ['영업', 'CS', '전체'].map(function (k) { return '<button data-k="' + k + '"' + (k === calKind ? ' class="on"' : '') + '>' + k + '</button>' }).join('') + '</span>') +
+          fitem('담당', '<label><input type="checkbox" id="mine" checked> 내 일정만</label>') +
+          fitem('함께 보기', '<label title="유지보수 만료일 · 구축 중 계약의 종료일(검수 전)도 달력에"><input type="checkbox" id="autoEv" checked> 만료 · 구축 마감</label><label class="pastOpt"><input type="checkbox" id="past"> 지난 일정</label>')
+      }
       if (tab === '수금') {
         var months = {}; rows.forEach(function (r) { var m = String(r['청구 예정일']).slice(0, 7); if (/^\d{4}-\d{2}$/.test(m)) months[m] = 1 })
         var ms = Object.keys(months).sort(); var cur = months[thisMonth()] ? thisMonth() : (ms[ms.length - 1] || '')
-        extra = '<div class="filters"><span class="seg small" id="billMode"><button data-m="cal"' + (billMode === 'cal' ? ' class="on"' : '') + '>발행 달력</button><button data-m="list"' + (billMode === 'list' ? ' class="on"' : '') + '>목록</button></span><select id="month"><option value="">전체 기간</option>' + ms.map(function (m) { return '<option' + (m === cur ? ' selected' : '') + '>' + m + '</option>' }).join('') + '</select>' +
-          '<label><input type="checkbox" id="undone"> 발행 전만</label></div>'
+        seg = modes('billMode', billMode, [['cal', '발행 달력'], ['list', '목록']])
+        fil = fitem('발행 월', sel('month', ALL.concat(ms.map(function (m) { return [m, m, m === cur] }))), 'fMonth') + fitem('발행 상태', '<label><input type="checkbox" id="undone"> 발행 전만</label>')
       }
       if (tab === '영업기회') {
         var uniq = function (k) { var o = {}; rows.forEach(function (r) { if (String(r[k] || '').trim()) o[r[k]] = 1 }); return Object.keys(o).sort() }
-        var yrs = uniq('사업연도').reverse(), owners = uniq('담당 영업')
-        extra = '<select id="oyr"><option value="">사업연도 전체</option>' + yrs.map(function (y, i) { return '<option' + (i === 0 ? ' selected' : '') + '>' + esc(y) + '</option>' }).join('') + '</select>' +
-          '<select id="oown"><option value="">담당 전체</option>' + owners.map(function (x) { return '<option>' + esc(x) + '</option>' }).join('') + '</select>' +
-          '<select id="ost"><option value="open">영업 중 (A~D)</option><option value="">전체 (계약 · 실주 포함)</option>' + PORDER.map(function (s) { return '<option>' + esc(s) + '</option>' }).join('') + '</select>'
+        fil = fitem('사업연도', sel('oyr', ALL.concat(uniq('사업연도').reverse().map(function (y, i) { return [y, y, i === 0] })))) + fitem('담당 영업', sel('oown', ALL.concat(same1(uniq('담당 영업'))))) +
+          fitem('영업 단계', sel('ost', [['open', '영업 중 (A~D)'], ['', '전체 (계약 · 실주 포함)']].concat(same1(PORDER))))
       }
-      if (tab === '계약') extra = '<select id="kst"><option value="">계약 전체</option><option value="dlv">구축 중</option><option value="late">검수 지연</option></select>'
-      if (tab === '지원이력') extra = '<select id="cst"><option value="">전체</option><option value="open">안 끝난 것(접수 · 처리 중 · 보류)</option><option>완료</option></select>'
+      if (tab === '지원이력') fil = fitem('처리 상태', sel('cst', ALL.concat([['open', '안 끝난 것(접수 · 처리 중 · 보류)'], ['완료', '완료']])))
       var IND = function (r) { var x = String(r['업종'] || '').trim(); return !x || x === '미분류' ? '기타' : x }
       var SUB = function (r) { var x = String(r['세부 업종'] || '').trim(); return !x || x === '확인 필요' ? '기타' : x }
+      if (tab === '유지보수') {
+        var oc = {}; rows.forEach(function (r) { var k = r._own || '담당 없음'; oc[k] = (oc[k] || 0) + 1 })
+        seg = modes('mMode', mMode, [['list', '목록'], ['fc', '연도별 예상 금액']])
+        fil += fitem('담당 영업', sel('mown', ALL.concat(Object.keys(oc).sort(function (a, b) { return a === '담당 없음' ? 1 : b === '담당 없음' ? -1 : a < b ? -1 : 1 }).map(function (k) { return [k, k + ' (' + oc[k] + ')'] }))))
+      }
+      if (tab === '유지보수' || tab === '고객') fil += fitem('유지보수 형태', sel('mst', ALL.concat(MORDER.filter(function (s) { return tab !== '고객' || s !== '해지(이전 계약)' }).map(function (s) { return [s, mlabel(s)] }), tab === '고객' ? [['구매 전', '구매 전 — 영업기회만']] : [])), 'fMst')
       if (tab === '고객') {
         var cnt = {}; rows.forEach(function (r) { cnt[IND(r)] = (cnt[IND(r)] || 0) + 1 })
         var inds = Object.keys(cnt).sort(function (a, b) { return a === '기타' ? 1 : b === '기타' ? -1 : cnt[b] - cnt[a] })
-        extra += '<select id="ind"><option value="">업종 전체</option>' + inds.map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + cnt[k] + ')</option>' }).join('') + '</select><select id="sub" disabled><option value="">세부 업종 전체</option></select>'
+        fil += fitem('업종', sel('ind', ALL.concat(inds.map(function (k) { return [k, k + ' (' + cnt[k] + ')'] })))) + fitem('세부 업종', sel('sub', [['', '업종 먼저 고르기']], true))
       }
-      if (tab === '유지보수') extra += '<div class="filters"><span class="seg small" id="mMode"><button data-m="list"' + (mMode === 'list' ? ' class="on"' : '') + '>목록</button><button data-m="fc"' + (mMode === 'fc' ? ' class="on"' : '') + '>연도별 예상 금액</button></span></div>'
-      if (tab === '유지보수') { var oc = {}; rows.forEach(function (r) { var k = r._own || '담당 없음'; oc[k] = (oc[k] || 0) + 1 })
-        extra += '<div class="filters"><select id="mown"><option value="">담당 영업 전체</option>' + Object.keys(oc).sort(function (a, b) { return a === '담당 없음' ? 1 : b === '담당 없음' ? -1 : a < b ? -1 : 1 }).map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + ' (' + oc[k] + ')</option>' }).join('') + '</select></div>' }
-      if (tab === '유지보수' || tab === '고객') extra += '<div class="filters"><select id="mst"><option value="">' + (tab === '고객' ? '고객 전체' : '전체') + '</option>' +
-        MORDER.filter(function (s) { return tab !== '고객' || s !== '해지(이전 계약)' }).map(function (s) { return '<option value="' + esc(s) + '">' + (tab === '고객' ? '유지보수 · ' : '') + esc(mlabel(s)) + '</option>' }).join('') + (tab === '고객' ? '<option value="구매 전">구매 전 — 영업기회만</option>' : '') + '</select></div>'
+      if (tab === '계약') fil += fitem('구축 상태', sel('kst', ALL.concat([['dlv', '구축 중'], ['late', '검수 지연']])))
       if (tab === '계약' || tab === '유지보수') {
         var pc0 = {}; rows.forEach(function (r) { prodGroups(r, tab).forEach(function (g) { pc0[g] = (pc0[g] || 0) + 1 }) })
-        extra += '<div class="filters"><select id="pgrp"><option value="">제품 전체</option>' + PGROUPS.map(function (x) { return x[0] }).concat(['제품 미분류']).filter(function (g) { return pc0[g] }).map(function (g) { return '<option value="' + esc(g) + '">' + esc(g) + ' (' + pc0[g] + ')</option>' }).join('') + '</select>' +
-          '<label class="per">' + (tab === '계약' ? '계약일' : '기간') + ' <input type="date" id="pfrom" min="1900-01-01" max="2099-12-31"> ~ <input type="date" id="pto" min="1900-01-01" max="2099-12-31"></label></div>'
+        fil += fitem('제품군', sel('pgrp', ALL.concat(PGROUPS.map(function (x) { return x[0] }).concat(['제품 미분류']).filter(function (g) { return pc0[g] }).map(function (g) { return [g, g + ' (' + pc0[g] + ')'] }))), 'fPgrp') +
+          fitem(tab === '계약' ? '계약일' : '계약 기간', '<input type="date" id="pfrom" aria-label="시작" min="1900-01-01" max="2099-12-31"><i>~</i><input type="date" id="pto" aria-label="끝" min="1900-01-01" max="2099-12-31">', 'fPer')
       }
-      extra = extra.replace(/<select\b[\s\S]*?<\/select>/g, function (s) { return '<span class="selw">' + s + '</span>' })
+      fil = fil.replace(/<select\b[\s\S]*?<\/select>/g, function (s) { return '<span class="selw">' + s + '</span>' })
       var top = tab === '회의록' ? '<p class="hint">회의 녹음을 채팅의 📎 단추로 올리면 영업 비서가 받아써서 이 탭에 회의록을 남기고, 고객 · 이슈 · 영업기회도 등록합니다. 녹음 없이 적을 때는 「＋ 회의록 등록」.</p>' : ''
-      main.innerHTML = top + '<div class="list"><div class="tools"><input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' + extra +
+      main.innerHTML = top + '<div class="list"><div class="tools">' + seg + '<input id="find" type="search" placeholder="찾기 — 고객명, 담당, 내용…" autocomplete="off">' +
         (tab === '영업기회' || tab === '고객' ? '<button id="bulk" class="addbtn">엑셀 일괄 등록</button>' : '') +
         (XOUT[tab] ? '<button id="xlsOut" class="addbtn" title="지금 필터로 보이는 줄을 엑셀 파일로">⬇ 엑셀 받기</button>' : '') +
-        (FORM[tab] ? '<button class="primary addbtn" id="addRow">＋ ' + esc(ADDLABEL[tab] || '새로 입력') + '</button>' : '') + '</div><div id="sum"></div><div id="cards"></div></div>'
+        (FORM[tab] ? '<button class="primary addbtn" id="addRow">＋ ' + esc(ADDLABEL[tab] || '새로 입력') + '</button>' : '') + '</div>' + (fil ? '<div class="fbar">' + fil + '<button id="fclr" class="fclr" style="display:none" title="모든 필터를 처음 값으로">✕ 필터 초기화</button></div>' : '') + '<div id="sum"></div><div id="cards"></div></div>'
       var saved = FST[tab] && FST[tab].v, pendSub = saved && saved.sub
       if (saved) Array.prototype.forEach.call(main.querySelectorAll(KEEP), function (el) {
         if (!el.id || !(el.id in saved) || el.id === 'sub') return
@@ -722,6 +750,12 @@
       curTab = tab
       var shown = rows
       var draw = function () {
+        // 지금 화면에서 안 쓰는 필터는 숨긴다(예상 금액 화면은 담당 영업만 · 발행 달력은 위쪽 ‹ › 로 달을 옮김)
+        var hide = { fMst: tab === '유지보수' && mMode === 'fc', fPgrp: tab === '유지보수' && mMode === 'fc', fPer: tab === '유지보수' && mMode === 'fc', fMonth: billMode === 'cal' }
+        Object.keys(hide).forEach(function (k) { var el = document.getElementById(k); if (el) el.style.display = hide[k] ? 'none' : '' })
+        draw0(); var bar = main.querySelector('.fbar'); if (bar) fmark(bar)
+      }
+      var draw0 = function () {
         var f = $('#find').value.replace(/\s+/g, '').toLowerCase()
         var xs = rows.filter(function (r) { return !f || t.head.some(function (h) { return String(r[h] || '').replace(/\s+/g, '').toLowerCase().indexOf(f) >= 0 }) })
         if (tab === '일정') {
@@ -745,10 +779,10 @@
             var subs = Object.keys(sc).sort(function (a, b) { return a === '기타' ? 1 : b === '기타' ? -1 : sc[b] - sc[a] })
             if (pendSub) { sv = pendSub; pendSub = '' }
             if (subs.indexOf(sv) < 0) sv = ''
-            subEl.innerHTML = '<option value="">세부 업종 전체</option>' + subs.map(function (k) { return '<option value="' + esc(k) + '"' + (k === sv ? ' selected' : '') + '>' + esc(k) + ' (' + sc[k] + ')</option>' }).join('')
+            subEl.innerHTML = '<option value="">전체</option>' + subs.map(function (k) { return '<option value="' + esc(k) + '"' + (k === sv ? ' selected' : '') + '>' + esc(k) + ' (' + sc[k] + ')</option>' }).join('')
             subEl.disabled = false
             xs = xs.filter(function (r) { return IND(r) === iv && (!sv || SUB(r) === sv) })
-          } else { subEl.innerHTML = '<option value="">세부 업종 전체</option>'; subEl.disabled = true }
+          } else { subEl.innerHTML = '<option value="">업종 먼저 고르기</option>'; subEl.disabled = true }
         }
         if (tab === '영업기회') {
           var os = $('#ost').value, oy = $('#oyr').value, ow = $('#oown').value
@@ -814,15 +848,16 @@
         }).join('') + (xs.length > 300 ? '<p class="muted">앞 300건만 보여요 — 찾기로 좁혀 주세요.</p>' : '') || '<p class="muted">없어요.</p>'
       }
       var redraw = function () { draw(); keepState(tab) }
-      Array.prototype.forEach.call(main.querySelectorAll('#find, .filters input, .filters select, .tools select'), function (el) {
+      Array.prototype.forEach.call(main.querySelectorAll('#find, .fbar input, .fbar select'), function (el) {
         // 글 칸은 입력할 때만 다시 그린다 — 칸을 벗어날 때(change) 또 그리면 누르던 카드가 새로 바뀌어 첫 클릭이 사라졌다
         if (el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio') el.oninput = redraw; else el.onchange = redraw
       })
+      if ($('#fclr')) $('#fclr').onclick = function () { freset(main.querySelector('.fbar')); redraw() }
       var preset = function (d) { return tab === '일정' ? { '캘린더': calKind === 'CS' ? 'CS' : '영업', '날짜': d || today() } : null }
       if ($('#addRow')) $('#addRow').onclick = function () { openForm(tab, t.head, null, preset()) }
       if ($('#bulk')) $('#bulk').onclick = function () { bulkImport(tab, t.head, t.rows) }
       if ($('#xlsOut')) $('#xlsOut').onclick = function () {
-        var lab = Array.prototype.map.call(main.querySelectorAll('.tools select'), function (el) { return el.value && !el.disabled ? el.options[el.selectedIndex].text.replace(/\s*\(.*\)$/, '') : '' }).filter(Boolean)
+        var lab = Array.prototype.map.call(main.querySelectorAll('.fbar select'), function (el) { return el.value && !el.disabled ? el.options[el.selectedIndex].text.replace(/\s*\(.*\)$/, '') : '' }).filter(Boolean)
         var q = $('#find').value.trim(); if (q) lab.push('찾기 ' + q)
         var b = $('#xlsOut'); b.disabled = true
         loadXlsx().then(function (X) {
@@ -2840,6 +2875,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { fitem: fitem, fmark: fmark, freset: freset, doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()

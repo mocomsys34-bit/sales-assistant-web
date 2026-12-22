@@ -162,6 +162,18 @@
   .ppick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center } .pchip { background: #eef2fb; color: #26408b; border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 13px; white-space: nowrap } .pchip button { border: 0; background: none; cursor: pointer; color: #6a7590; padding: 0 4px } .ppick select { max-width: 220px }
   .bn.one { cursor: pointer; border-radius: 4px } .bn.one:hover { background: #dfe8ff; text-decoration: underline } .bn.ok { color: #2d7a46 }
   .tbl.fit th, .tbl.fit td { text-align: left } .tbl.fit th:first-child, .tbl.fit td:first-child { white-space: nowrap } .tbl.fit .num { text-align: right } .sheet.form .card.wide { max-width: 860px }
+  /* 필터 줄 — 칸마다 「이름표 | 값」, 처음 값에서 바꾼 칸은 파랗게 */
+  .fbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px }
+  .fitem { display: inline-flex; align-items: stretch; min-height: 40px; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: var(--sh-1); overflow: hidden }
+  .fitem .fk { display: flex; align-items: center; padding: 0 11px; background: #f1f3f8; border-right: 1px solid var(--line); color: #4a5468; font-size: 12.5px; font-weight: 600; white-space: nowrap }
+  .fitem .fv { display: flex; align-items: center; min-width: 0; flex: 1 1 auto; font-size: 14px } .fitem .fv > label { display: flex; align-items: center; gap: 6px; padding: 0 12px; white-space: nowrap; cursor: pointer } .fitem .fv > i { color: var(--muted); font-style: normal }
+  .fitem .selw { flex: 1 1 auto } .fitem select { height: 38px; min-width: 96px; border: 0; background: transparent; font: inherit; font-size: 14px; color: var(--ink); padding: 0 34px 0 12px; border-radius: 0; cursor: pointer } .fitem select:focus, .fitem input:focus { outline: none } .fitem select:disabled { color: #a3aab8; cursor: default }
+  .fitem input[type=date] { width: 138px; height: 38px; border: 0; margin: 0; padding: 0 8px; background: transparent; font: inherit; font-size: 13.5px } .fitem input[type=checkbox] { width: auto; margin: 0 } .fitem .seg { margin: 2px; padding: 2px } .fitem .seg button { padding: 5px 13px }
+  .fitem:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(31,94,255,.12) }
+  .fitem.on { border-color: var(--blue) } .fitem.on .fk { background: #e4ecff; color: #1746c7; border-right-color: #c4d4ff }
+  .fclr { height: 40px; padding: 0 12px; border: 0; background: none; color: var(--blue); font-size: 13.5px; font-weight: 600; white-space: nowrap }
+  .tools .seg.small { flex: 0 0 auto }
+  @media (max-width: 759px) { .fitem { flex: 1 1 100% } .fitem .fk { flex: 0 0 96px } .fitem input[type=date] { flex: 1 1 0; width: auto; min-width: 0 } .tools .seg.small { flex: 1 1 100% } .tools .seg.small button { flex: 1 } }
   .bopts { display: grid; gap: 8px; margin: 10px 0 } .bopt { display: flex; align-items: center; gap: 8px; font-weight: 600 } .bopt input { width: auto; margin: 0 } #beQuick { justify-content: flex-start; margin: 6px 0 } .donebox input[type=date] { width: auto; margin: 0 }
   .bdone { font-size: 11px; background: #e8f4ec; color: #2d7a46; border-radius: 4px; padding: 1px 4px; margin-top: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   .bev + .bn, .bn { font-size: 11px; color: #4a5263; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
@@ -304,6 +316,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=80"></script>
+<script src="app.js?v=81"></script>
 </body>
 </html>
