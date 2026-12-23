@@ -1937,7 +1937,7 @@
   var FORM = {
     '일정': ['캘린더', '날짜', '시작', '끝', '고객명', '담당 영업', '유형', '내용', '장소', '상태', '메모'],
     '고객': ['고객명', '업종', '세부 업종', '지역', '담당 영업', '고객 담당자', '연락처', '메모'],  // (검수일은 계약 탭에서 — 고객명으로 저절로 이어진다)
-    '계약': ['고객명', '계약사', '계약명', '구분', '제품 금액(원)', '서비스 금액(원)', '포함 유지보수(원)', 'TCO 기간(년)', 'TCO 무상(년)', '제품', '계약 규모', '계약금액(원)', '매입금액(원)', '인건비(원)', 'H/W(원)', '유지보수 금액(원/년)', '유지보수 요율(%)', '계약일', '계약 시작일', '계약 종료일', '검수일', '무상 종료일', '다음 수금일', '메모'],
+    '계약': ['고객명', '계약사', '계약명', '구분', '제품 금액(원)', '서비스 금액(원)', '하드웨어 금액(원)', '포함 유지보수(원)', '제품 매입(원)', '서비스 매입(원)', '하드웨어 매입(원)', '유지보수 매입(원)', 'TCO 기간(년)', 'TCO 무상(년)', '제품', '계약 규모', '계약금액(원)', '매입금액(원)', '유지보수 금액(원/년)', '유지보수 요율(%)', '계약일', '계약 시작일', '계약 종료일', '검수일', '무상 종료일', '다음 수금일', '메모'],
     '유지보수': ['고객명', '계약사', '유지보수 계약명', '제품', '금액(원/년)', '전년 금액(원)', '구축비(원)', '요율(%)', '매입금액(원)', '계약일', '시작일', '종료일', '상태', '자동연장', '조건', '청구 주기', '엔지니어', '계산서 메일', '발행 방법', '발행 구분', '검수 · 발행 사이트', '메모'],
     '수금': ['고객명', '건명', '회차', '금액(원)', '청구 예정일', '수금일', '상태'],
     '영업활동': ['날짜', '고객명', '담당 영업', '유형', '내용', '다음 할 일'],
@@ -1982,9 +1982,12 @@
   var PGROUPS = [['보안파일서버', /SFS|보안파일서버|웹하드|파일서버/i], ['문서중앙화', /EZis-?C|문서중앙화/i], ['클라우드', /Cloud|클라우드/i], ['논리적 망분리(EOS)', /EZis[-\s]?[VI]\b|EZisV|이지스브이|망분리/i],
     ['부가 모듈', /S-?Filter|Capsule|Search|\bTC\b|대용량첨부|검출|통합결재/i], ['백업', /백업/], ['외부 전송 · 연계', /SFT|망간|자료전송|B2B|P2P|외부발송|발송시스템|파일전송|게이트/i], ['타사 · 기타', /SECUGIO|EDR|개발|용역|^기타$/i]]
   // 구축 계약 종류 — 시트 「계약」 탭 「구분」 칸: 제품(사용권 · 구축 · 업그레이드) · 서비스(재설치 · 기술지원 · 추가 개발처럼 사람이 하는 일). 비었으면 미분류
-  // 한 계약에 여러 개면 「제품 / 서비스 / 유지보수」 — 필터는 들어 있기만 하면 걸린다
-  var KINDS = ['제품', '서비스', '유지보수', '미분류'], PARTS = KINDS.slice(0, 3)
-  var PARTAMT = { '제품': '제품 금액(원)', '서비스': '서비스 금액(원)', '유지보수': '포함 유지보수(원)' }, PARTCOL = ['제품 금액(원)', '서비스 금액(원)', '포함 유지보수(원)', 'TCO 기간(년)', 'TCO 무상(년)']
+  // 하드웨어(서버 · 스토리지 · OS · 타사 장비를 사서 함께 납품) — 매출과 매입을 따로 적는다. 실적 · 매출 계산에서는 엑셀처럼 제품에 넣어 센다
+  // 한 계약에 여러 개면 「제품 / 서비스 / 하드웨어 / 유지보수」 — 필터는 들어 있기만 하면 걸린다
+  var KINDS = ['제품', '서비스', '하드웨어', '유지보수', '미분류'], PARTS = KINDS.slice(0, 4)
+  var PARTAMT = { '제품': '제품 금액(원)', '서비스': '서비스 금액(원)', '하드웨어': '하드웨어 금액(원)', '유지보수': '포함 유지보수(원)' }
+  var PARTBUY = { '제품': '제품 매입(원)', '서비스': '서비스 매입(원)', '하드웨어': '하드웨어 매입(원)', '유지보수': '유지보수 매입(원)' }
+  var PARTCOL = PARTS.map(function (k) { return PARTAMT[k] }).concat(PARTS.map(function (k) { return PARTBUY[k] }), ['TCO 기간(년)', 'TCO 무상(년)'])
   function kindsOf(r) { var a = prodSplit(r['구분']).filter(function (k) { return PARTS.indexOf(k) >= 0 }); return a.length ? a : ['미분류'] }
   function hasKind(r, k) { return kindsOf(r).indexOf(k) >= 0 }
   // 계약에 포함된 유지보수(TCO) 기간 — 검수일(구축 완료일)부터 총 T년 = 무상 F년 + 유상 (T-F)년. 무상 종료일을 손으로 정했으면(fe) 유상은 그 다음 날부터. 없으면 null
@@ -2000,6 +2003,10 @@
   function tcoRows(k, row, ms, oldInsp) {
     var g = k['검수일'], p = tcoPlan(k, g, k['무상 종료일']); if (!p) return { ups: [], adds: [] }
     var nm = k['계약명'] || '', mine = (ms || []).filter(function (x) { return x['고객명'] === k['고객명'] }), named = function (s) { return mine.filter(function (x) { return String(x['유지보수 계약명'] || '').trim() === nm + s })[0] }
+    // 유지보수 탭에 이 계약의 유상 줄이 이미 있으면(같은 계약일 · 연 금액, 이름만 다름 — 예전에 등록한 줄) 그대로 둔다: 또 만들지도, 날짜를 바꾸지도 않는다
+    var kd = String(k['계약일'] || '').slice(0, 10), own = p.paid && p.paid.yearly && kd && !named(' — TCO 유지보수') && mine.filter(function (x) {
+      return !/^(무상|납품 중)$/.test(x['상태']) && String(x['계약일'] || '').slice(0, 10) === kd && Math.abs((Number(x['금액(원/년)']) || 0) - p.paid.yearly) <= p.paid.yearly * 0.01 })[0]
+    if (own || (p.paid && p.paid.e < today())) return { ups: [], adds: [], plan: p } // (이미 끝난 TCO — 예전 계약을 항목으로 나눠 적은 것, 지난 유지보수 줄을 새로 만들지 않는다)
     var pr = named(' — TCO 유지보수'), fr = named(' — 무상') || mine.filter(function (x) { return x['상태'] === '무상' && oldInsp && String(x['시작일'] || '').slice(0, 10) === oldInsp })[0] || freeRowFor(ms, k)
     var ups = [], adds = [], note = '계약 ' + row + '행에 포함된 유지보수(TCO)' + (k['포함 유지보수(원)'] ? ' ' + Number(k['포함 유지보수(원)']).toLocaleString() + '원' : '') + ' — 돈은 계약금액에 들어 있음'
     if (p.free) {
@@ -2024,21 +2031,25 @@
       return p.then(function () { return tcoText(w.plan) })
     })
   }
-  // 계약 항목 — ＋ 제품 · ＋ 서비스 · ＋ 유지보수. 금액은 항목마다, 계약금액은 합계로 저절로. ids: 칸 이름 → 입력 칸 id, v: 지금 값
+  // 계약 항목 — ＋ 제품 · ＋ 서비스 · ＋ 하드웨어 · ＋ 유지보수. 매출 · 매입은 항목마다, 계약금액 · 매입금액은 합계로 저절로. ids: 칸 이름 → 입력 칸 id, v: 지금 값
   function partsBox(ids, v) {
     var on = kindsOf(v), num = function (h, ph, w) { return '<input id="' + ids[h] + '" type="number" inputmode="numeric" min="0" step="1" value="' + esc(v[h] == null ? '' : v[h]) + '" placeholder="' + ph + '" aria-label="' + esc(h) + '"' + (w ? ' class="yr"' : '') + '>' }
     return '<div class="fld full kparts"><label>계약 항목 <small class="req">*필수</small> <small>(＋ 로 필요한 것만 — 금액은 VAT 별도)</small></label><input type="hidden" id="' + ids['구분'] + '" value="' + esc(on[0] === '미분류' ? '' : on.join(' / ')) + '">' +
-      PARTS.map(function (k) { return '<div class="kpart" data-k="' + k + '"' + (on.indexOf(k) < 0 ? ' hidden' : '') + '><b>' + (k === '유지보수' ? '유지보수(TCO)' : k) + '</b><span class="kin">' + num(PARTAMT[k], k + ' 금액') + '원</span>' +
+      PARTS.map(function (k) { return '<div class="kpart" data-k="' + k + '"' + (on.indexOf(k) < 0 ? ' hidden' : '') + '><b>' + (k === '유지보수' ? '유지보수(TCO)' : k) + '</b><span class="kin">' + '매출 ' + num(PARTAMT[k], k + ' 금액') + '원</span><span class="kin">매입 ' + num(PARTBUY[k], '없으면 비움') + '원</span>' +
         (k === '유지보수' ? '<span class="kin">총 ' + num('TCO 기간(년)', '5', 1) + '년</span><span class="kin">그중 무상 ' + num('TCO 무상(년)', '1', 1) + '년</span>' : '') + '<button type="button" class="kdel" title="' + k + ' 빼기">✕</button>' + (k === '유지보수' ? '<small class="kinfo muted"></small>' : '') + '</div>' }).join('') +
-      '<div class="kadd">' + PARTS.map(function (k) { return '<button type="button" data-add="' + k + '"' + (on.indexOf(k) >= 0 ? ' hidden' : '') + '>＋ ' + k + '</button>' }).join('') + '</div></div>'
+      '<p class="ksum muted"></p><div class="kadd">' + PARTS.map(function (k) { return '<button type="button" data-add="' + k + '"' + (on.indexOf(k) >= 0 ? ' hidden' : '') + '>＋ ' + k + '</button>' }).join('') + '</div></div>'
   }
-  function partsWire(d, ids, tot, changed) {
+  function partsWire(d, ids, tot, changed, btot) {
     var box = d.querySelector('.kparts'); if (!box) return
     var E = function (h) { return $('#' + ids[h], d) }, on = function (k) { return !box.querySelector('.kpart[data-k="' + k + '"]').hidden }
     var sync = function (user) {
       E('구분').value = PARTS.filter(on).join(' / ')
       var any = PARTS.some(function (k) { return on(k) && E(PARTAMT[k]).value !== '' })
       if (tot) { tot.readOnly = true; if (user && (any || !PARTS.some(on))) tot.value = any ? PARTS.reduce(function (s, k) { return s + (on(k) ? +E(PARTAMT[k]).value || 0 : 0) }, 0) : '' }
+      // 매입 — 항목마다 적었으면 합계로(잠금), 하나도 안 적었으면 「매입금액」 칸에 직접(예전 계약 — 나눌 근거가 없는 것)
+      var bs = PARTS.filter(function (k) { return on(k) && E(PARTBUY[k]).value !== '' }), had = btot && btot.readOnly
+      if (btot) { btot.readOnly = !!bs.length; if (user && bs.length) btot.value = bs.reduce(function (s, k) { return s + (+E(PARTBUY[k]).value || 0) }, 0); else if (user && had) btot.value = '' }
+      if (tot && btot) { var S = +tot.value || 0, B = +btot.value || 0; box.querySelector('.ksum').textContent = S || B ? '합계 — 매출 ' + S.toLocaleString() + '원 · 매입 ' + B.toLocaleString() + '원 · 순매출 ' + (S - B).toLocaleString() + '원' : '' }
       if (on('유지보수')) { var T = +E('TCO 기간(년)').value || 0, F = Math.min(+E('TCO 무상(년)').value || 0, T), a = +E('포함 유지보수(원)').value || 0
         box.querySelector('.kinfo').textContent = !T ? '총 기간을 넣어 주세요 — 5년 TCO 면 5(무상 포함).' : '총 ' + T + '년 = 무상 ' + F + '년 + 유상 ' + (T - F) + '년' + (a && T > F ? ' · 유상 연 ' + Math.round(a / (T - F)).toLocaleString() + '원' : '') + ' — 「구축 완료」로 넘기면 그날부터 시작돼요.' }
       if (user) { if (tot) tot.dispatchEvent(new Event('input')); if (changed) changed() }
@@ -2047,10 +2058,11 @@
     box.addEventListener('click', function (e) {
       var a = e.target.closest('[data-add]'), x = e.target.closest('.kdel'), k = a ? a.getAttribute('data-add') : x ? x.parentNode.getAttribute('data-k') : ''; if (!k) return
       box.querySelector('.kpart[data-k="' + k + '"]').hidden = !a; box.querySelector('[data-add="' + k + '"]').hidden = !!a
-      if (x) { E(PARTAMT[k]).value = ''; if (k === '유지보수') { E('TCO 기간(년)').value = ''; E('TCO 무상(년)').value = '' } }
+      if (x) { E(PARTAMT[k]).value = ''; E(PARTBUY[k]).value = ''; if (k === '유지보수') { E('TCO 기간(년)').value = ''; E('TCO 무상(년)').value = '' } }
       else { if (k === '유지보수') E('TCO 무상(년)').value = on('제품') ? 1 : 0; E(PARTAMT[k]).focus() }
       sync(true)
     })
+    if (btot) btot.addEventListener('input', function () { sync(false) })
     sync(false)
   }
   function prodGroups(r, tab) {
@@ -2115,6 +2127,7 @@
           if (parts && h === '구분') {  // (항목 금액이 비어 있는 예전 계약 — 한 가지뿐이면 계약금액이 그 항목 금액)
             var pv = { '구분': v }, src = Object.assign({}, r || {}, preset || {}); PARTCOL.forEach(function (c) { pv[c] = src[c] == null ? '' : src[c] })
             if (kindsOf(pv).length === 1 && kindsOf(pv)[0] !== '미분류' && pv[PARTAMT[kindsOf(pv)[0]]] === '') pv[PARTAMT[kindsOf(pv)[0]]] = src['계약금액(원)'] == null ? '' : src['계약금액(원)']
+            if (kindsOf(pv).length === 1 && kindsOf(pv)[0] !== '미분류' && pv[PARTBUY[kindsOf(pv)[0]]] === '' && Number(src['매입금액(원)'])) pv[PARTBUY[kindsOf(pv)[0]]] = src['매입금액(원)']
             return partsBox(pid, pv)
           }
           if (h === '제품' && /^(계약|유지보수|영업기회)$/.test(tab)) return '<div class="fld full"><label>제품 <small class="muted">(여러 개 고를 수 있어요)</small></label>' + prodPicker(id, v, L['제품']) + '</div>'
@@ -2180,7 +2193,7 @@
           if (!r) upd()
           var last = calc()
           if (parts) partsWire(d, pid, $('#' + pid['계약금액(원)'], d), function () {  // 항목 · 무상 햇수를 바꾸면 무상 종료일도(손으로 고친 날은 그대로)
-            var now = calc(); if (fx.value === last || fx.value === auto) { auto = now; fx.value = now } last = now })
+            var now = calc(); if (fx.value === last || fx.value === auto) { auto = now; fx.value = now } last = now }, $('#' + pid['매입금액(원)'], d))
           ;[ci, ei, gi].forEach(function (k) { if (k >= 0) $('#f' + k, d).addEventListener('change', function () { last = calc() }) })
         }
       }
@@ -2240,7 +2253,7 @@
         var miss = !r ? (REQ[tab] || []).filter(function (h) { return fields.indexOf(h) >= 0 && !got[h] })[0] : null
         if (miss) { toast(((FLABEL[tab] || {})[miss] || miss) + '을(를) 넣어 주세요(필수)'); $('#f' + fields.indexOf(miss), d).focus(); return }
         if (parts) {
-          if (!got['구분']) { toast('계약 항목을 넣어 주세요 — ＋ 제품 · ＋ 서비스 · ＋ 유지보수'); return }
+          if (!got['구분']) { toast('계약 항목을 넣어 주세요 — ＋ 제품 · ＋ 서비스 · ＋ 하드웨어 · ＋ 유지보수'); return }
           if (hasKind(got, '유지보수') && !(got['TCO 기간(년)'] >= 1 && got['TCO 기간(년)'] <= 20 && got['TCO 기간(년)'] % 1 === 0 && got['TCO 무상(년)'] % 1 === 0 && got['TCO 무상(년)'] >= 0 && got['TCO 무상(년)'] <= got['TCO 기간(년)'])) { toast('유지보수 총 기간(1~20년)과 무상 햇수를 맞게 넣어 주세요 — 무상은 총 기간 안에서'); $('#' + pid['TCO 기간(년)'], d).focus(); return }
         }
         // 유지보수 「연도」는 입력 창에서 뺐다 — 새 줄은 계약 시작일의 해로
@@ -2254,6 +2267,8 @@
         if (tab === '고객' && !r && L['고객'].indexOf(got['고객명']) >= 0) { toast('이미 있는 고객이에요 — 목록에서 눌러 고쳐 주세요'); return }
         // 계산서 날짜를 손으로 바꾸면 「발행일 기준」을 비운다 — 그 뒤엔 공휴일이 바뀌어도 자동으로 옮기지 않는다(요청 · 수동 날짜)
         if (tab === '수금' && r && head.indexOf('발행일 기준') >= 0 && got['청구 예정일'] && String(got['청구 예정일']) !== String(r['청구 예정일'] || '')) got['발행일 기준'] = ''
+        // 순매출 = 계약금액 − 매입 — 금액이나 매입을 바꿨을 때(새 계약 포함)
+        if (tab === '계약' && head.indexOf('순매출(원)') >= 0 && got['계약금액(원)'] !== '' && (!r || ['계약금액(원)', '매입금액(원)'].some(function (h) { return String(r[h] == null ? '' : r[h]) !== String(got[h]) }))) got['순매출(원)'] = (Number(got['계약금액(원)']) || 0) - (Number(got['매입금액(원)']) || 0)
         var row = head.map(function (h) {
           if (h in got) return got[h]
           if (r) return r[h] == null ? '' : r[h]
@@ -2320,7 +2335,7 @@
           }).then(function () { return n }, function () { return n })
         })
         // 새 계약(영업기회 전환이든 계약 탭에서 바로든) → 무상 줄 하나: 시작 전엔 「납품 중」, 검수일 · 계약 종료일 다음 날부터 「무상」 — 미계약이던 고객도 이렇게 다시 계약 고객이 된다
-        if ((extra.opp || (tab === '계약' && !r)) && !tco && (kindsOf(got).length > 1 || !hasKind(got, '서비스'))) save = save.then(function (n) {
+        if ((extra.opp || (tab === '계약' && !r)) && !tco && kindsOf(got).some(function (k) { return k !== '서비스' && k !== '하드웨어' })) save = save.then(function (n) {
           var mv = newMaint(got, n)
           var s0 = mv['시작일']
           return api('/values/' + rng('유지보수', 'A1:AZ1')).then(function (j) {
