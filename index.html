@@ -155,6 +155,11 @@
   small.req { color: #c0362c; font-weight: 600 }
   .grid.bill .cd.has { cursor: pointer } .grid.bill .cd.has:hover { background: #f4f7ff }
   .bev { font-size: 12px; background: #fdeceb; color: #a8322a; border-radius: 4px; padding: 1px 4px; margin-top: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis } .bev.late { background: #a8322a; color: #fff }
+  .kparts .kpart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 1px solid #dbe2ee; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px } .kparts [hidden] { display: none !important }
+  .kpart b { min-width: 92px } .kpart .kin { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap } .kpart .kin input { width: 150px } .kpart .kin input.yr { width: 64px } .kpart .kinfo { flex-basis: 100% }
+  .kparts ~ .fld input[readonly] { background: #f3f5f9; color: #45506a }
+  @media (max-width: 760px) { .kparts .kpart { position: relative; padding-right: 36px; gap: 6px 10px } .kpart b { flex-basis: 100% } .kpart .kdel { position: absolute; top: 2px; right: 2px } .kpart .kin input { width: 170px } }
+  .kpart .kdel { margin-left: auto; border: 0; background: none; color: #8a94a6; padding: 4px 8px } .kadd { display: flex; gap: 6px; flex-wrap: wrap }
   .cust.insp { background: #e8f4ec; color: #2d7a46; border-color: #b9dcc4 }
   .ev.auto { background: #fff !important; color: #8a5300 !important; border: 1px dashed #e0a84a } .ev.auto.late { color: #a8322a !important; border-color: #a8322a }
   main { min-width: 0; overflow-x: hidden } .fc .tbl td { white-space: normal } .fc .tbl td:first-child { white-space: normal; min-width: 110px }
@@ -333,6 +338,6 @@
 </head>
 <body>
 <div id="app"><div class="gate"><p>불러오는 중…</p></div></div>
-<script src="app.js?v=85"></script>
+<script src="app.js?v=86"></script>
 </body>
 </html>
