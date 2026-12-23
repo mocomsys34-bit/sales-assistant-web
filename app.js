@@ -2616,8 +2616,8 @@
   function remindBox() {
     var box = $('#remindBody'); if (!box) return
     readTab('설정').then(function (t) {
-      box.innerHTML = '<div class="tw"><table class="tbl"><tr><th>알림</th><th>며칠 전</th></tr>' + RDEF.map(function (x) {
-        return '<tr><td>' + esc(x[1]) + '</td><td><input class="rdays" data-k="' + x[0] + '" value="' + esc(remindDays(t.rows, x[0]).join(', ')) + '" placeholder="' + x[2] + '" style="width:140px"> <small class="muted">기본 ' + x[2].replace(/,/g, ', ') + '</small></td></tr>' }).join('') + '</table></div>'
+      box.innerHTML = '<div class="tw"><table class="tbl rem"><tr><th>알림</th><th>며칠 전</th><th>기본</th></tr>' + RDEF.map(function (x) {
+        return '<tr><td>' + esc(x[1]) + '</td><td><input class="rdays" data-k="' + x[0] + '" value="' + esc(remindDays(t.rows, x[0]).join(', ')) + '" placeholder="' + x[2] + '"></td><td class="muted">' + x[2].replace(/,/g, ', ') + '</td></tr>' }).join('') + '</table></div>'
       box.onchange = function (e) {
         var i = e.target.closest('.rdays'); if (!i) return
         var k = i.getAttribute('data-k'), raw = i.value.trim(), xs = raw.split(/[,\s·]+/).filter(Boolean)
