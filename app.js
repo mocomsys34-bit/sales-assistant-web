@@ -18,7 +18,7 @@
   var SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
   var API = 'https://sheets.googleapis.com/v4/spreadsheets/'
   var K = { auth: 'ss-auth', sheet: 'ss-sheet', speak: 'ss-speak', state: 'ss-oauth-state' }
-  var VIEWS = [['chat', '채팅'], ['dash', '현황'], ['일정', '일정'], ['고객', '고객'], ['유지보수', '유지보수'], ['수금', '계산서'], ['계약', '계약'], ['영업기회', '영업기회'], ['영업활동', '활동'], ['board', '보드'], ['이슈', '이슈'], ['회의록', '회의록'], ['지원이력', 'CS 지원'], ['입찰공고', '입찰공고'], ['set', '설정']]
+  var VIEWS = [['chat', '채팅'], ['dash', '현황'], ['일정', '일정'], ['고객', '고객'], ['계약', '구축 계약'], ['유지보수', '유지보수'], ['수금', '계산서'], ['영업기회', '영업기회'], ['영업활동', '활동'], ['board', '보드'], ['이슈', '이슈'], ['회의록', '회의록'], ['지원이력', 'CS 지원'], ['입찰공고', '입찰공고'], ['set', '설정']]
   // 이 기기 화면 설정(설정 탭) — 보이는 메뉴 · 시작 화면 · 현황에 보일 것
   var PREF = (function () { try { return JSON.parse(localStorage.getItem('sa.prefs') || '{}') } catch (e) { return {} } })()
   function savePref() { localStorage.setItem('sa.prefs', JSON.stringify(PREF)) }
@@ -734,7 +734,7 @@
         var inds = Object.keys(cnt).sort(function (a, b) { return a === '기타' ? 1 : b === '기타' ? -1 : cnt[b] - cnt[a] })
         fil += fitem('업종', sel('ind', ALL.concat(inds.map(function (k) { return [k, k + ' (' + cnt[k] + ')'] })))) + fitem('세부 업종', sel('sub', [['', '업종 먼저 고르기']], true))
       }
-      if (tab === '계약') fil += fitem('구축 상태', sel('kst', ALL.concat([['dlv', '구축 중'], ['late', '검수 지연']])))
+      if (tab === '계약') fil += fitem('계약 종류', sel('kkind', ALL.concat(KINDS.map(function (k) { return [k, k + ' (' + rows.filter(function (r) { return kindOf(r) === k }).length + ')'] }).filter(function (x) { return !/\(0\)$/.test(x[1]) })))) + fitem('구축 상태', sel('kst', ALL.concat([['dlv', '구축 중'], ['late', '검수 지연']])))
       if (tab === '계약' || tab === '유지보수') {
         var pc0 = {}; rows.forEach(function (r) { prodGroups(r, tab).forEach(function (g) { pc0[g] = (pc0[g] || 0) + 1 }) })
         fil += fitem('제품군', sel('pgrp', ALL.concat(PGROUPS.map(function (x) { return x[0] }).concat(['제품 미분류']).filter(function (g) { return pc0[g] }).map(function (g) { return [g, g + ' (' + pc0[g] + ')'] }))), 'fPgrp') +
@@ -796,7 +796,7 @@
           var plan = xs = xs.filter(function (r) { return (!oy || String(r['사업연도']) === oy) && (!ow || r['담당 영업'] === ow) })
           xs = xs.filter(function (r) { return os === 'open' ? OPEN.indexOf(r['단계']) >= 0 : !os || r['단계'] === os })
         }
-        if (tab === '계약') { var ks = $('#kst').value; if (ks) xs = xs.filter(function (r) { return r._s === '납품 중' && (ks === 'late' ? r._late : !r._late) }) }
+        if (tab === '계약') { var kk = $('#kkind').value; if (kk) xs = xs.filter(function (r) { return kindOf(r) === kk }); var ks = $('#kst').value; if (ks) xs = xs.filter(function (r) { return r._s === '납품 중' && (ks === 'late' ? r._late : !r._late) }) }
         if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return (cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs) && csMatch(r, $('#cdep').value, $('#cdev').value) }) }
         if (tab === '입찰공고') xs = xs.filter(function (r) { return bidMatch(r, $('#bst').value, $('#bgr').value, $('#bours').checked, today()) })
         if (tab === '유지보수' || tab === '고객') {
@@ -808,6 +808,7 @@
         if ((tab === '계약' || tab === '유지보수') && $('#pgrp')) xs = xs.filter(function (r) { return inPeriod(r, tab, $('#pfrom').value, $('#pto').value) && (!$('#pgrp').value || prodGroups(r, tab).indexOf($('#pgrp').value) >= 0) })
         shown = xs
         var sum = xs.length + '건'
+        if (tab === '계약') sum += ' <span class="muted">· ' + KINDS.map(function (k) { var n = xs.filter(function (r) { return kindOf(r) === k }).length; return n ? k + ' ' + n + '건' : '' }).filter(Boolean).join(' · ') + '</span>'
         if (tab === '영업기회') {
           var op = xs.filter(function (r) { return OPEN.indexOf(r['단계']) >= 0 })
           var a = op.reduce(function (s, r) { return s + (Number(r['금액(원)']) || 0) }, 0)
@@ -1527,7 +1528,7 @@
   }
   var XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'
   // ---------- 엑셀 받기 — 지금 필터로 보이는 줄(고객 · 유지보수 · 계약 · 영업기회 · 계산서 목록) ----------
-  var XOUT = { '고객': '고객', '유지보수': '유지보수', '계약': '계약', '영업기회': '영업기회', '수금': '계산서', '지원이력': 'CS 지원', '입찰공고': '입찰공고' }
+  var XOUT = { '고객': '고객', '유지보수': '유지보수', '계약': '구축 계약', '영업기회': '영업기회', '수금': '계산서', '지원이력': 'CS 지원', '입찰공고': '입찰공고' }
   function exportAoa(tab, head, xs) {
     var hs = head.slice(), extra = tab === '고객' ? '유지보수 상태' : tab === '유지보수' ? '상태(앱 계산)' : ''
     var out = [extra ? hs.concat([extra]) : hs]
@@ -1677,7 +1678,7 @@
         '<div><span>영업 · CS</span><b>' + O.length + '<small>기회</small> ' + S.filter(function (r) { return r['상태'] !== '완료' }).length + '<small>CS 진행</small> ' + I.filter(function (r) { return r['상태'] !== '닫힘' }).length + '<small>이슈</small></b></div></div>' +
         (info ? '<dl class="cinfo">' + info + '</dl>' : '') +
         '<div class="cols">' +
-        sec('계약 ' + K.length + '건', ['계약', '계약'], tbl('계약', K, [['계약일', '계약일', 'nw'], ['계약명', '계약명', 'wrap'], ['구분', '구분'], ['계약금액(원)', '금액'], ['계약사', '계약사', 'wrap'], ['무상 종료일', '무상 종료', 'nw']])) +
+        sec('구축 계약 ' + K.length + '건', ['계약', '계약'], tbl('계약', K, [['계약일', '계약일', 'nw'], ['계약명', '계약명', 'wrap'], ['구분', '구분'], ['계약금액(원)', '금액'], ['계약사', '계약사', 'wrap'], ['무상 종료일', '무상 종료', 'nw']])) +
         sec('유지보수 ' + M.length + '건', ['유지보수', '유지보수'], tbl('유지보수', M, [[badge('_s'), '상태'], [function (r) { return esc(r['유지보수 계약명'] || r['제품'] || '') }, '계약명', 'wrap'], [function (r) { return esc([r['시작일'], r['종료일']].filter(Boolean).join(' ~ ')) }, '기간', 'nw'], ['금액(원/년)', '연 금액'], ['계약사', '계약사', 'wrap'], [function (r) { var k = billKind(r); return String(r['발행 구분'] || r['발행 방법'] || '').trim() ? (k.rev ? '<span class="tag rev">역발행</span>' : '정발행') + (k.site ? ' · 사이트' : '') : '' }, '발행']])) +
         sec('계산서 — ' + yr + '년 · 이후', ['수금', '계산서'], tbl('수금', BY.concat(later).sort(by('청구 예정일')), [['청구 예정일', '예정일', 'nw'], ['건명', '건명', 'wrap'], ['금액(원)', '금액'], [badge('상태'), '상태']], '올해 이후 계산서가 없어요')) +
         sec('영업기회 ' + O.length + '건', ['영업기회', '영업기회'], tbl('영업기회', O, [[badge('단계'), '등급'], ['사업연도', '연도'], ['건명', '건명', 'wrap'], ['금액(원)', '매출'], ['예상 계약월', '계약 시기', 'nw'], ['진행 상황', '진행 상황', 'wrap']])) +
@@ -1932,15 +1933,15 @@
     '영업기회': ['사업연도', '담당 영업', '고객명', '건명', '제품', '신규여부', '판매형태', '단계', '확률(%)', '금액(원)', '매입(원)', '순매출(원)', '예상 계약월', '인식 시기', '최초 컨택일', '고객 담당자', '연락처', '진행 상황', '이슈', '다음 할 일', '비고'],
     '회의록': ['날짜', '고객명', '제목', '참석자', '요약', '후속 조치']
   }
-  var ADDLABEL = { '일정': '일정 등록', '고객': '고객 등록', '계약': '계약 입력', '유지보수': '유지보수 입력', '수금': '계산서 · 수금 입력', '영업활동': '활동 남기기', '이슈': '이슈 등록', '지원이력': 'CS 기록 남기기', '영업기회': '영업기회 등록', '회의록': '회의록 등록', '입찰공고': '공고 직접 넣기' }
+  var ADDLABEL = { '일정': '일정 등록', '고객': '고객 등록', '계약': '구축 계약 입력', '유지보수': '유지보수 입력', '수금': '계산서 · 수금 입력', '영업활동': '활동 남기기', '이슈': '이슈 등록', '지원이력': 'CS 기록 남기기', '영업기회': '영업기회 등록', '회의록': '회의록 등록', '입찰공고': '공고 직접 넣기' }
   var PICK = { '업종': '업종', '세부 업종': '세부 업종', '담당 영업': '담당 영업', '담당': '담당 영업', '청구 주기': '청구 주기', '자동연장': '자동연장' }
   var PICK_BY = { '계약': { '구분': ['제품', '서비스'] }, '유지보수': { '상태': '유지보수 상태', '조건': COND }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태', '캘린더': ['영업', 'CS'] }, '이슈': { '상태': ['열림', '닫힘'] }, '영업기회': { '단계': '단계', '신규여부': '신규여부', '판매형태': '판매형태' }, '지원이력': { '유형': 'CS 유형', '상태': 'CS 상태', '담당 부서': CSDEP, '개발 상태': DEVST }, '입찰공고': { '상태': BIDST, '구분': ['용역', '물품'] } }
   // 입력 창에 보일 칸 이름 — 시트 칸 이름은 그대로 둔다
   var FLABEL = {
-    '계약': { '고객명': '고객사', '계약 규모': '유저수', '다음 수금일': '수금 예정일', '유지보수 요율(%)': '유지보수 요율(예상, %)' },
+    '계약': { '고객명': '고객사', '구분': '계약 종류', '계약 규모': '유저수', '다음 수금일': '수금 예정일', '유지보수 요율(%)': '유지보수 요율(예상, %)' },
     '유지보수': { '고객명': '고객사', '금액(원/년)': '유지보수 금액(원/년)', '전년 금액(원)': '전년 유지보수 금액(원/년)', '시작일': '계약 시작일', '종료일': '계약 종료일' }
   }
-  var REQ = { '계약': ['계약일', '계약 시작일', '계약 종료일'] }
+  var REQ = { '계약': ['구분', '계약일', '계약 시작일', '계약 종료일'] }
   var COND = ['장애시 점검', '반기점검(원격)', '반기점검(방문)', '분기점검(원격)', '분기점검(방문)', '격월점검(원격)', '격월점검(방문)', '매월점검(원격)', '매월점검(방문)', '기타']
   var DATES = /^(계약 시작일|최초 컨택일|완료일|회신일|게시일|마감일|날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
   var WIDE = /^(공고명|회신 내용|비고|요약|후속 조치|진행 상황|내용|메모|요청 내용|조치|이슈|발행 방법|다음 할 일)$/
@@ -1966,6 +1967,9 @@
   // (2026-12-21 사용자 설명: 문서중앙화 = EZis-C, 클라우드 = Mpower Cloud(보안파일서버와 비슷한 클라우드), 논리적 망분리 = EZis-V · EZis-I — 지금은 EOS)
   var PGROUPS = [['보안파일서버', /SFS|보안파일서버|웹하드|파일서버/i], ['문서중앙화', /EZis-?C|문서중앙화/i], ['클라우드', /Cloud|클라우드/i], ['논리적 망분리(EOS)', /EZis[-\s]?[VI]\b|EZisV|이지스브이|망분리/i],
     ['부가 모듈', /S-?Filter|Capsule|Search|\bTC\b|대용량첨부|검출|통합결재/i], ['백업', /백업/], ['외부 전송 · 연계', /SFT|망간|자료전송|B2B|P2P|외부발송|발송시스템|파일전송|게이트/i], ['타사 · 기타', /SECUGIO|EDR|개발|용역|^기타$/i]]
+  // 구축 계약 종류 — 시트 「계약」 탭 「구분」 칸: 제품(사용권 · 구축 · 업그레이드) · 서비스(재설치 · 기술지원 · 추가 개발처럼 사람이 하는 일). 비었으면 미분류
+  var KINDS = ['제품', '서비스', '미분류']
+  function kindOf(r) { var k = String(r['구분'] || '').trim(); return k === '제품' || k === '서비스' ? k : '미분류' }
   function prodGroups(r, tab) {
     var p = String(r['제품'] || '').trim(), name = String(r[tab === '유지보수' ? '유지보수 계약명' : '계약명'] || '')
     var hit = function (t) { return PGROUPS.filter(function (g) { return prodSplit(t).some(function (x) { return g[1].test(x) }) }).map(function (g) { return g[0] }) }
@@ -2063,7 +2067,7 @@
             var kp = { '고객명': cur['고객명'], '계약명': cur['건명'], '제품': cur['제품'], '계약금액(원)': cur['금액(원)'], '매입금액(원)': cur['매입(원)'], '계약일': today(),
               '메모': ['영업기회에서 전환', cur['인식 시기'] && '인식 시기 ' + cur['인식 시기'], cur['비고']].filter(Boolean).join(' · ') }
             openForm('계약', kh, null, kp, done, d, {
-              title: '계약 등록 — 영업기회에서 전환', note: '저장하면 계약 탭에 새 줄이 생기고, 이 영업기회는 「계약」 단계로 바뀝니다.', saveLabel: '계약 등록',
+              title: '구축 계약 등록 — 영업기회에서 전환', note: '저장하면 구축 계약 탭에 새 줄이 생기고, 이 영업기회는 「계약」 단계로 바뀝니다.', saveLabel: '계약 등록',
               back: function () { openForm('영업기회', head, r, cur, done, d) },
               opp: { head: head, r: r, cur: cur }
             })
@@ -2899,6 +2903,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { fitem: fitem, fmark: fmark, freset: freset, doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, csMatch: csMatch, bidMatch: bidMatch, bidGroups: bidGroups, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { kindOf: kindOf, fitem: fitem, fmark: fmark, freset: freset, doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, csMatch: csMatch, bidMatch: bidMatch, bidGroups: bidGroups, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
