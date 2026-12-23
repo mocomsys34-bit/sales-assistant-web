@@ -18,7 +18,7 @@
   var SILENT = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='
   var API = 'https://sheets.googleapis.com/v4/spreadsheets/'
   var K = { auth: 'ss-auth', sheet: 'ss-sheet', speak: 'ss-speak', state: 'ss-oauth-state' }
-  var VIEWS = [['chat', '채팅'], ['dash', '현황'], ['일정', '일정'], ['고객', '고객'], ['유지보수', '유지보수'], ['수금', '계산서'], ['계약', '계약'], ['영업기회', '영업기회'], ['영업활동', '활동'], ['board', '보드'], ['이슈', '이슈'], ['회의록', '회의록'], ['지원이력', 'CS 지원'], ['set', '설정']]
+  var VIEWS = [['chat', '채팅'], ['dash', '현황'], ['일정', '일정'], ['고객', '고객'], ['유지보수', '유지보수'], ['수금', '계산서'], ['계약', '계약'], ['영업기회', '영업기회'], ['영업활동', '활동'], ['board', '보드'], ['이슈', '이슈'], ['회의록', '회의록'], ['지원이력', 'CS 지원'], ['입찰공고', '입찰공고'], ['set', '설정']]
   // 이 기기 화면 설정(설정 탭) — 보이는 메뉴 · 시작 화면 · 현황에 보일 것
   var PREF = (function () { try { return JSON.parse(localStorage.getItem('sa.prefs') || '{}') } catch (e) { return {} } })()
   function savePref() { localStorage.setItem('sa.prefs', JSON.stringify(PREF)) }
@@ -118,7 +118,7 @@
       })
   }
   // 날짜 칸: 시트에는 날짜 값(일련번호, yyyy-mm-dd 표시)으로 쓰고, 서식이 빠져 숫자로 읽히면 'YYYY-MM-DD' 로 되돌린다
-  var DATE_HEAD = /^(계약 시작일|날짜|등록일|수정일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일|발행일|단계 변경일|최초 컨택일|완료일)$/
+  var DATE_HEAD = /^(계약 시작일|날짜|등록일|수정일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일|발행일|단계 변경일|최초 컨택일|완료일|회신일|게시일|마감일)$/
   var EPOCH = Date.UTC(1899, 11, 30)
   function fromSerial(h, v) { return DATE_HEAD.test(h) && typeof v === 'number' && v > 0 && v < 80000 ? new Date(EPOCH + Math.round(v) * 864e5).toISOString().slice(0, 10) : v }
   function toSerial(v) {
@@ -212,7 +212,7 @@
     chat: 'M4 5h16v11H9l-5 4z', dash: 'M4 20V10M10 20V4M16 20v-7M22 20H2', '일정': 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
     board: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z', '고객': 'M4 21V8l8-5 8 5v13zM9 21v-6h6v6', '유지보수': 'M14.5 6.5a4 4 0 0 0-5.3 5.3L3 18l3 3 6.2-6.2a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.4-.6-.6-2.4z',
     '수금': 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', '계약': 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5', '영업기회': 'M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 11a1 1 0 1 0 1 1M12 12l8-8',
-    '영업활동': 'M3 12h4l3-8 4 16 3-8h4', '이슈': 'M12 3l10 18H2zM12 10v5M12 18v.5', '회의록': 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4', '지원이력': 'M4 13a8 8 0 0 1 16 0M4 13v4h3v-4zM20 13v4h-3v-4z', set: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
+    '영업활동': 'M3 12h4l3-8 4 16 3-8h4', '이슈': 'M12 3l10 18H2zM12 10v5M12 18v.5', '회의록': 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4', '지원이력': 'M4 13a8 8 0 0 1 16 0M4 13v4h3v-4zM20 13v4h-3v-4z', '입찰공고': 'M4 10v4h3l8 5V5l-8 5zM18 9a4 4 0 0 1 0 6', set: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
   }
   function navIcon(k) { return '<svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + (NAVI[k] || 'M4 4h16v16H4z') + '"/></svg>' }
   function shell() {
@@ -606,8 +606,8 @@
   }
 
   // ---------- 장부 보기(읽기 전용) ----------
-  var TITLE = { '영업기회': ['고객명', '건명'], '고객': ['고객명', '업종'], '이슈': ['고객명', '이슈'], '영업활동': ['고객명', '내용'], '회의록': ['고객명', '제목'], '계약': ['고객명', '계약명'], '지원이력': ['고객명', '요청 내용'], '유지보수': ['고객명', '유지보수 계약명'], '수금': ['고객명', '건명'], '일정': ['고객명', '내용'] }
-  var DATE = { '이슈': '등록일', '영업활동': '날짜', '회의록': '날짜', '지원이력': '날짜' }
+  var TITLE = { '영업기회': ['고객명', '건명'], '고객': ['고객명', '업종'], '이슈': ['고객명', '이슈'], '영업활동': ['고객명', '내용'], '회의록': ['고객명', '제목'], '계약': ['고객명', '계약명'], '지원이력': ['고객명', '요청 내용'], '유지보수': ['고객명', '유지보수 계약명'], '수금': ['고객명', '건명'], '일정': ['고객명', '내용'], '입찰공고': ['공고명', '수요기관'] }
+  var DATE = { '이슈': '등록일', '영업활동': '날짜', '회의록': '날짜', '지원이력': '날짜', '입찰공고': '게시일' }
   function money(v) {
     // 한 화면에서 단위가 섞이지 않게: 1억 이상은 「1.2억」, 1만 이상은 「9,500만」, 그 아래는 원
     var n = Number(v); if (!isFinite(n) || v === '') return esc(v)
@@ -719,7 +719,8 @@
         fil = fitem('사업연도', sel('oyr', ALL.concat(uniq('사업연도').reverse().map(function (y, i) { return [y, y, i === 0] })))) + fitem('담당 영업', sel('oown', ALL.concat(same1(uniq('담당 영업'))))) +
           fitem('영업 단계', sel('ost', [['open', '영업 중 (A~D)'], ['', '전체 (계약 · 실주 포함)']].concat(same1(PORDER))))
       }
-      if (tab === '지원이력') fil = fitem('처리 상태', sel('cst', ALL.concat([['open', '안 끝난 것(접수 · 처리 중 · 보류)'], ['완료', '완료']])))
+      if (tab === '지원이력') fil = fitem('처리 상태', sel('cst', ALL.concat([['open', '안 끝난 것(접수 · 처리 중 · 보류)'], ['완료', '완료']]))) + fitem('담당 부서', sel('cdep', ALL.concat(same1(CSDEP)))) + fitem('개발 요청', sel('cdev', ALL.concat([['open', '개발 안 끝난 것'], ['done', '개발 끝남 · 회신 전']])))
+      if (tab === '입찰공고') fil = fitem('공고 상태', sel('bst', [['open', '볼 공고(마감 전 · 제외 빼고)'], ['', '전체']].concat(same1(BIDST)))) + fitem('분류', sel('bgr', ALL.concat(same1(bidGroups(rows))))) + fitem('고객', '<label><input type="checkbox" id="bours"> 우리 고객만</label>')
       var IND = function (r) { var x = String(r['업종'] || '').trim(); return !x || x === '미분류' ? '기타' : x }
       var SUB = function (r) { var x = String(r['세부 업종'] || '').trim(); return !x || x === '확인 필요' ? '기타' : x }
       if (tab === '유지보수') {
@@ -796,7 +797,8 @@
           xs = xs.filter(function (r) { return os === 'open' ? OPEN.indexOf(r['단계']) >= 0 : !os || r['단계'] === os })
         }
         if (tab === '계약') { var ks = $('#kst').value; if (ks) xs = xs.filter(function (r) { return r._s === '납품 중' && (ks === 'late' ? r._late : !r._late) }) }
-        if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs }) }
+        if (tab === '지원이력') { var cs = $('#cst').value; xs = xs.filter(function (r) { return (cs === 'open' ? r['상태'] !== '완료' : !cs || r['상태'] === cs) && csMatch(r, $('#cdep').value, $('#cdev').value) }) }
+        if (tab === '입찰공고') xs = xs.filter(function (r) { return bidMatch(r, $('#bst').value, $('#bgr').value, $('#bours').checked, today()) })
         if (tab === '유지보수' || tab === '고객') {
           var ms = $('#mst').value, mstat = function (r) { return tab === '고객' ? r._m : (r._s || r['상태'] || '미계약') }
           if (ms === '해지(이전 계약)') xs = xs.filter(function (r) { return MORDER.slice(0, 5).indexOf(mstat(r)) < 0 })
@@ -827,6 +829,7 @@
             '</table></div><p class="hint">계약 전환율 = 끝난 건(계약 + 실주) 중 계약. 진행 중인 건은 빼고 셉니다. 실주로 넘길 때 「다음 할 일」이나 「비고」에 이유를 적어 두면 나중에 실주 이유도 볼 수 있어요.</p>'
         }
         if (tab === '지원이력') sum = xs.length + '건 <span class="muted">· 안 끝난 것 ' + xs.filter(function (r) { return r['상태'] !== '완료' }).length + '건</span>'
+        if (tab === '입찰공고') sum = xs.length + '건 <span class="muted">· 참여 ' + xs.filter(function (r) { return r['상태'] === '참여' }).length + '건 · 우리 고객 ' + xs.filter(function (r) { return r['우리 고객'] }).length + '건' + (rows.length ? '' : ' — 나라장터 인증키를 넣으면 날마다 저절로 채워져요') + '</span>'
         if (tab === '이슈') sum = '열림 ' + xs.filter(function (r) { return r['상태'] !== '닫힘' }).length + '건 <span class="muted">(전체 ' + xs.length + '건)</span>'
         if (tab === '유지보수') sum = xs.length + '건 · 연 ' + money(sumOf(xs, '금액(원/년)')) + ' <span class="muted">· 만료 임박 ' + xs.filter(function (r) { return r._s === '만료 임박' }).length + '건 · 기간 만료 ' + xs.filter(function (r) { return r._s === '기간 만료' }).length + '건</span>'
         if (tab === '수금') {
@@ -1524,7 +1527,7 @@
   }
   var XLSX_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'
   // ---------- 엑셀 받기 — 지금 필터로 보이는 줄(고객 · 유지보수 · 계약 · 영업기회 · 계산서 목록) ----------
-  var XOUT = { '고객': '고객', '유지보수': '유지보수', '계약': '계약', '영업기회': '영업기회', '수금': '계산서', '지원이력': 'CS 지원' }
+  var XOUT = { '고객': '고객', '유지보수': '유지보수', '계약': '계약', '영업기회': '영업기회', '수금': '계산서', '지원이력': 'CS 지원', '입찰공고': '입찰공고' }
   function exportAoa(tab, head, xs) {
     var hs = head.slice(), extra = tab === '고객' ? '유지보수 상태' : tab === '유지보수' ? '상태(앱 계산)' : ''
     var out = [extra ? hs.concat([extra]) : hs]
@@ -1665,7 +1668,7 @@
         .filter(function (x) { return String(x[1] || '').trim() }).map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + esc(x[1]) + '</dd>' }).join('') : ''
       var h = '<div class="card"><div class="ctop"><div><h3>' + esc(name) + ' <span class="badge b-' + bc(best) + '">' + esc(mlabel(best)) + '</span></h3>' +
         '<p class="file">' + (c ? '고객 탭 ' + c._row + '행' : '고객 탭에 없는 이름이에요') + '</p></div><span class="sp"></span>' +
-        (c ? '<button data-edit="고객">고객 정보 고치기</button>' : '') + '<button class="icon xbtn" id="cvClose" title="닫기 (Esc)">✕</button></div>' +
+        (c ? '<button id="cvSim" title="업종 · 제품이 비슷한 구축 사례를 채팅으로 물어봐요">비슷한 사례</button><button data-edit="고객">고객 정보 고치기</button>' : '') + '<button class="icon xbtn" id="cvClose" title="닫기 (Esc)">✕</button></div>' +
         '<div class="kpi c5">' +
         '<div><span>계약</span><b>' + K.length + '건<small>' + money(sumOf(K, '계약금액(원)')) + '</small></b></div>' +
         '<div><span>유지보수(계약 중)</span><b>' + (live.length ? money(sumOf(live, '금액(원/년)')) + '<small>/년</small>' : '—') + '</b></div>' +
@@ -1688,6 +1691,7 @@
       d.innerHTML = h
       var refresh = function () { showCustomer(name); if (CTABS.indexOf(view) >= 0) showTab(view) }
       $('#cvClose', d).onclick = function () { d.remove() }
+      if ($('#cvSim', d)) $('#cvSim', d).onclick = function () { d.remove(); go('chat'); var q = $('#q'); q.value = name + '와(과) 비슷한 구축 사례 찾아줘'; q.focus(); toast('보내기를 누르면 찾아 드려요') }
       d.querySelector('.card').onclick = function (e) {
         var ed = e.target.closest('[data-edit]'); if (ed) { openForm('고객', D['고객'].head, c, null, refresh); return }
         var ad = e.target.closest('[data-add]'); if (ad) { var tb = ad.getAttribute('data-add'); openForm(tb, D[tb].head, null, { '고객명': name, '담당 영업': c && c['담당 영업'] || undefined }, refresh); return }
@@ -1904,6 +1908,17 @@
 
   // ---------- 직접 입력 · 고치기 ----------
   // 탭별 입력 칸(머리글 중 이것만 보이고, 나머지 칸은 있는 값을 그대로 둔다). 고르기 값은 「목록」 탭 · 고객명은 「고객」 탭에서.
+  var CSDEP = ['CS', '개발', '영업'], DEVST = ['요청', '검토 중', '개발 중', '개발 완료', '배포 완료', '반영 안 함'], BIDST = ['새 공고', '검토 중', '참여', '제외']
+  // CS 지원 거르기 — 부서 · 개발 진행(개발 끝남 · 회신 전 = 개발은 끝났는데 회신일이 빈 것)
+  function csMatch(r, dep, dev) {
+    var done = /^(개발 완료|배포 완료)$/.test(r['개발 상태'] || ''), mine = r['담당 부서'] === '개발' || !!r['개발 상태']
+    return (!dep || (r['담당 부서'] || 'CS') === dep) && (!dev || (dev === 'done' ? done && !r['회신일'] : mine && !done && r['개발 상태'] !== '반영 안 함' && r['상태'] !== '완료'))
+  }
+  function bidGroups(rows) { var o = {}; rows.forEach(function (r) { String(r['분류'] || '').split(' · ').forEach(function (g) { if (g) o[g] = 1 }) }); return Object.keys(o).sort() }
+  function bidMatch(r, st, grp, ours, t) {
+    var e = String(r['마감일'] || '').slice(0, 10)
+    return (st === 'open' ? r['상태'] !== '제외' && (!e || e >= t) : !st || r['상태'] === st) && (!grp || String(r['분류'] || '').split(' · ').indexOf(grp) >= 0) && (!ours || !!r['우리 고객'])
+  }
   var FORM = {
     '일정': ['캘린더', '날짜', '시작', '끝', '고객명', '담당 영업', '유형', '내용', '장소', '상태', '메모'],
     '고객': ['고객명', '업종', '세부 업종', '지역', '담당 영업', '고객 담당자', '연락처', '메모'],  // (검수일은 계약 탭에서 — 고객명으로 저절로 이어진다)
@@ -1912,13 +1927,14 @@
     '수금': ['고객명', '건명', '회차', '금액(원)', '청구 예정일', '수금일', '상태'],
     '영업활동': ['날짜', '고객명', '담당 영업', '유형', '내용', '다음 할 일'],
     '이슈': ['등록일', '고객명', '이슈', '구분', '담당', '상태'],
-    '지원이력': ['날짜', '고객명', '유형', '제품', '요청자', '요청 내용', '조치', '담당', '상태', '완료일'],
+    '지원이력': ['날짜', '고객명', '유형', '제품', '요청자', '요청 내용', '담당 부서', '담당', '상태', '조치', '회신 내용', '회신일', '개발 상태', '반영 버전', '완료일'],
+    '입찰공고': ['공고명', '수요기관', '공고기관', '게시일', '마감일', '추정가격(원)', '구분', '분류', '우리 고객', '상태', '담당 영업', '메모', '공고번호', '링크'],
     '영업기회': ['사업연도', '담당 영업', '고객명', '건명', '제품', '신규여부', '판매형태', '단계', '확률(%)', '금액(원)', '매입(원)', '순매출(원)', '예상 계약월', '인식 시기', '최초 컨택일', '고객 담당자', '연락처', '진행 상황', '이슈', '다음 할 일', '비고'],
     '회의록': ['날짜', '고객명', '제목', '참석자', '요약', '후속 조치']
   }
-  var ADDLABEL = { '일정': '일정 등록', '고객': '고객 등록', '계약': '계약 입력', '유지보수': '유지보수 입력', '수금': '계산서 · 수금 입력', '영업활동': '활동 남기기', '이슈': '이슈 등록', '지원이력': 'CS 기록 남기기', '영업기회': '영업기회 등록', '회의록': '회의록 등록' }
+  var ADDLABEL = { '일정': '일정 등록', '고객': '고객 등록', '계약': '계약 입력', '유지보수': '유지보수 입력', '수금': '계산서 · 수금 입력', '영업활동': '활동 남기기', '이슈': '이슈 등록', '지원이력': 'CS 기록 남기기', '영업기회': '영업기회 등록', '회의록': '회의록 등록', '입찰공고': '공고 직접 넣기' }
   var PICK = { '업종': '업종', '세부 업종': '세부 업종', '담당 영업': '담당 영업', '담당': '담당 영업', '청구 주기': '청구 주기', '자동연장': '자동연장' }
-  var PICK_BY = { '계약': { '구분': ['제품', '서비스'] }, '유지보수': { '상태': '유지보수 상태', '조건': COND }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태', '캘린더': ['영업', 'CS'] }, '이슈': { '상태': ['열림', '닫힘'] }, '영업기회': { '단계': '단계', '신규여부': '신규여부', '판매형태': '판매형태' }, '지원이력': { '유형': 'CS 유형', '상태': 'CS 상태' } }
+  var PICK_BY = { '계약': { '구분': ['제품', '서비스'] }, '유지보수': { '상태': '유지보수 상태', '조건': COND }, '수금': { '상태': '수금 상태' }, '영업활동': { '유형': '활동 유형' }, '일정': { '유형': '일정 유형', '상태': '일정 상태', '캘린더': ['영업', 'CS'] }, '이슈': { '상태': ['열림', '닫힘'] }, '영업기회': { '단계': '단계', '신규여부': '신규여부', '판매형태': '판매형태' }, '지원이력': { '유형': 'CS 유형', '상태': 'CS 상태', '담당 부서': CSDEP, '개발 상태': DEVST }, '입찰공고': { '상태': BIDST, '구분': ['용역', '물품'] } }
   // 입력 창에 보일 칸 이름 — 시트 칸 이름은 그대로 둔다
   var FLABEL = {
     '계약': { '고객명': '고객사', '계약 규모': '유저수', '다음 수금일': '수금 예정일', '유지보수 요율(%)': '유지보수 요율(예상, %)' },
@@ -1926,8 +1942,8 @@
   }
   var REQ = { '계약': ['계약일', '계약 시작일', '계약 종료일'] }
   var COND = ['장애시 점검', '반기점검(원격)', '반기점검(방문)', '분기점검(원격)', '분기점검(방문)', '격월점검(원격)', '격월점검(방문)', '매월점검(원격)', '매월점검(방문)', '기타']
-  var DATES = /^(계약 시작일|최초 컨택일|완료일|날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
-  var WIDE = /^(비고|요약|후속 조치|진행 상황|내용|메모|요청 내용|조치|이슈|발행 방법|다음 할 일)$/
+  var DATES = /^(계약 시작일|최초 컨택일|완료일|회신일|게시일|마감일|날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
+  var WIDE = /^(공고명|회신 내용|비고|요약|후속 조치|진행 상황|내용|메모|요청 내용|조치|이슈|발행 방법|다음 할 일)$/
   // 담당 고르기 — 이슈 · CS 지원 · 일정은 영업 인력 + CS 인력(CS 지원은 CS 먼저)
   var STAFF_TABS = { '이슈': '담당', '지원이력': '담당', '일정': '담당 영업' }
   function staff(L, tab) {
@@ -2003,7 +2019,7 @@
       var d = host || document.createElement('div'); d.className = 'sheet form'
       d.innerHTML = '<div class="card"><div class="fh"><h3>' + esc(extra.title || (r ? tab + ' 고치기' : (ADDLABEL[tab] || tab + ' 입력'))) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' + (r ? '<p class="file">' + esc(tab) + ' 탭 ' + r._row + '행</p>' : '') + '<div class="fields">' +
         fields.map(function (h, i) {
-          var v = preset && preset[h] != null ? preset[h] : r ? r[h] : (tab === '영업기회' && h === '사업연도' ? String(+today().slice(0, 4) + (+today().slice(5, 7) >= 11 ? 1 : 0)) : tab === '일정' && h === '상태' ? '예정' : tab === '지원이력' && h === '상태' ? '접수' : tab === '영업기회' && h === '단계' ? (L['단계'][0] || '') : tab === '영업기회' && h === '확률(%)' ? (L._prob[L['단계'][0]] || '') : h === '최초 컨택일' ? today() : (/^(담당 영업|담당)$/.test(h) ? auth.me.name : (DATES.test(h) && /^(날짜|등록일)$/.test(h) ? today() : (tab === '유지보수' && h === '연도' ? today().slice(0, 4) : ''))))
+          var v = preset && preset[h] != null ? preset[h] : r ? r[h] : (tab === '영업기회' && h === '사업연도' ? String(+today().slice(0, 4) + (+today().slice(5, 7) >= 11 ? 1 : 0)) : tab === '일정' && h === '상태' ? '예정' : tab === '지원이력' && h === '상태' ? '접수' : tab === '지원이력' && h === '담당 부서' ? 'CS' : tab === '입찰공고' && h === '상태' ? '검토 중' : tab === '영업기회' && h === '단계' ? (L['단계'][0] || '') : tab === '영업기회' && h === '확률(%)' ? (L._prob[L['단계'][0]] || '') : h === '최초 컨택일' ? today() : (/^(담당 영업|담당)$/.test(h) ? auth.me.name : (DATES.test(h) && /^(날짜|등록일)$/.test(h) ? today() : (tab === '유지보수' && h === '연도' ? today().slice(0, 4) : ''))))
           if (tab === '유지보수' && h === '상태' && r && r._s && !(preset && preset[h] != null)) v = r._s  // 화면에 보이는 상태(만료 임박 · 기간 만료) 그대로
           var o = opts(h), id = 'f' + i
           if (h === '제품' && /^(계약|유지보수|영업기회)$/.test(tab)) return '<div class="fld full"><label>제품 <small class="muted">(여러 개 고를 수 있어요)</small></label>' + prodPicker(id, v, L['제품']) + '</div>'
@@ -2117,7 +2133,9 @@
         // 만료 임박은 종료일로 정해지는 표시 — 시트에는 원래 상태(계약 중 · 무상)로 둔다
         if (tab === '유지보수' && got['상태'] === '만료 임박') got['상태'] = r && /^(계약 중|무상)$/.test(r['상태']) ? r['상태'] : '계약 중'
         if (tab === '영업기회' && head.indexOf('등급') >= 0) got['등급'] = got['단계']
-        var need = tab === '고객' ? '고객명' : (tab === '일정' ? '날짜' : '고객명')
+        if (tab === '지원이력' && got['상태'] === '완료' && !got['완료일']) got['완료일'] = today()
+        if (tab === '지원이력' && got['회신 내용'] && !got['회신일']) got['회신일'] = today()
+        var need = tab === '고객' ? '고객명' : (tab === '일정' ? '날짜' : tab === '입찰공고' ? '공고명' : '고객명')
         if (!got[need]) { toast(need + '을(를) 넣어 주세요'); return }
         var miss = !r ? (REQ[tab] || []).filter(function (h) { return fields.indexOf(h) >= 0 && !got[h] })[0] : null
         if (miss) { toast(((FLABEL[tab] || {})[miss] || miss) + '을(를) 넣어 주세요(필수)'); $('#f' + fields.indexOf(miss), d).focus(); return }
@@ -2589,7 +2607,7 @@
     })
   }
   // 알림 메일 기간 — 「설정」 탭 「알림:유지보수 · 구축 · 일정」 = 「60,30,7,0」 (Apps Script remind.gs 가 읽는다 — 기본값도 같게)
-  var RDEF = [['유지보수', '유지보수 만료(계약 중 · 무상 종료일)', '60,30,7,0'], ['구축', '구축 마감(검수 전 계약의 계약 종료일)', '30,7,1'], ['일정', '일정 탭에 넣은 일정', '1,0']]
+  var RDEF = [['유지보수', '유지보수 만료(계약 중 · 무상 종료일)', '60,30,7,0'], ['구축', '구축 마감(검수 전 계약의 계약 종료일)', '30,7,1'], ['일정', '일정 탭에 넣은 일정', '1,0'], ['입찰', '입찰 마감(검토 중 · 참여로 둔 공고)', '7,3,1']]
   function remindDays(setRows, k) {
     var r = (setRows || []).filter(function (x) { return String(x['항목'] || '').trim() === '알림:' + k })[0]
     var v = r ? String(r['값'] || '') : RDEF.filter(function (x) { return x[0] === k })[0][2]
@@ -2881,6 +2899,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { fitem: fitem, fmark: fmark, freset: freset, doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { fitem: fitem, fmark: fmark, freset: freset, doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, csMatch: csMatch, bidMatch: bidMatch, bidGroups: bidGroups, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
