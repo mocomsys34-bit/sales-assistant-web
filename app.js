@@ -1171,7 +1171,13 @@
     else if (qq) out = out.replace(/\s*$/, ' ' + nq + '분기')  // (품명에 분기가 없는데 회차가 「(4분기)」 — 분기를 붙인다)
     var ct = /(\d+)(\s*)(차분|회차)/.exec(out)
     if (ct) { if (n0) out = out.replace(ct[0], n0 + ct[2] + ct[3]); else warn.push('차수(○' + ct[3] + ') 확인') }
-    if (/20\d\d년/.test(out) && !/\d\d-\d\d년/.test(out)) out = out.replace(/20\d\d년/, svcYr + '년')
+    // 연도 — 「2025년」 · 「25년」 · 「22년도」 모두 이번 계산서의 해로. 사업 기간(「25-26년」 · 「2025~2026년」 · 「26년 ~27년」)은 그대로
+    var ys = out.match(/(?:20)?2\d년/g) || [], range = /\d\d\s*년?\s*[~\-]\s*(?:20)?\d\d\s*년/.test(out) || ys.length > 1
+    var itYr = !mt && !grp && nq === 4 && mo <= 3 ? yr - 1 : svcYr  // (4분기분을 다음 해 1~3월에 발행하면 앞 해)
+    if (ys.length && !range) out = out.replace(/(20)?2\d년/, function (x, c) { return (c ? itYr : String(itYr).slice(2)) + '년' })
+    // 유지보수 기간이 이미 지난 날짜면(「(25.05.01 ~ 26.04.30)」) 고치지 않고 알린다 — 선납 · 후납에 따라 기간이 달라서
+    var pe = /~\s*(?:20)?(\d\d)\s*\.\s*(\d{1,2})/.exec(out)
+    if (pe && 2000 + Number(pe[1]) + '-' + ('0' + pe[2]).slice(-2) < due.slice(0, 7)) warn.push('품명의 유지보수 기간이 지난 날짜예요 — 새 기간으로 고쳐 주세요')
     if (!out) warn.push('품명 없음 — 직접 적어 주세요')
     return { text: out, warn: warn }
   }
