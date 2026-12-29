@@ -1514,8 +1514,9 @@
     var srt = function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : a.who < b.who ? -1 : 1 }
     out.end.sort(srt); out.due.sort(srt); return out
   }
+  function lapseYear(o) { return o.day.slice(5) === '12-31' ? String(+o.day.slice(0, 4) + 1) : o.day.slice(0, 4) }  // 계약을 안 하기 시작한 해 = 끝난 날 다음 날의 연도
   function lapseYears(xs) {
-    var y = {}; xs.forEach(function (o) { var k = o.day.slice(0, 4), v = y[k] = y[k] || { year: k, n: 0, amt: 0 }; v.n++; v.amt += o.amt })
+    var y = {}; xs.forEach(function (o) { var k = lapseYear(o), v = y[k] = y[k] || { year: k, n: 0, amt: 0 }; v.n++; v.amt += o.amt })
     return Object.keys(y).sort().reverse().map(function (k) { return y[k] })
   }
   var lpYear = '', lpLast = null
@@ -1531,29 +1532,29 @@
     var t = today(), Y = lapseYears(R.end), max = Math.max.apply(null, Y.map(function (y) { return y.amt }).concat([1])), tot = sumLp(R.end)
     if (lpYear && !Y.some(function (y) { return y.year === lpYear })) lpYear = ''
     lpLast = R
-    var xs = R.end.filter(function (o) { return !lpYear || o.day.slice(0, 4) === lpYear }), ty = t.slice(0, 4)
-    var card = function (lab, l) { return '<div class="fcy"><span>' + lab + '</span><b>' + l.length + '곳</b><small>연 ' + money(sumLp(l)) + '</small></div>' }, yr = function (k) { return R.end.filter(function (o) { return o.day.slice(0, 4) === k }) }
-    var h = '<div class="fc lp"><div class="fchead"><div><h3>유지보수 해지 현황</h3><p class="muted">유상 유지보수를 하다가 끝난 고객이에요. <b>해지 연도</b> = 마지막 유상 계약이 끝난 해, <b>금액</b> = 그 계약의 1년 금액(VAT 별도). 연도를 누르면 그 해 고객만 보여요.</p></div></div>' +
+    var xs = R.end.filter(function (o) { return !lpYear || lapseYear(o) === lpYear }), ty = t.slice(0, 4)
+    var card = function (lab, l) { return '<div class="fcy"><span>' + lab + '</span><b>' + l.length + '곳</b><small>연 ' + money(sumLp(l)) + '</small></div>' }, yr = function (k) { return R.end.filter(function (o) { return lapseYear(o) === k }) }
+    var h = '<div class="fc lp"><div class="fchead"><div><h3>유지보수 해지 현황</h3><p class="muted">유상 유지보수를 하다가 끝난 고객이에요. <b>해지 연도</b> = 계약을 안 하기 시작한 해(2025-12-31에 끝났으면 2026년), <b>금액</b> = 그 계약의 1년 금액(VAT 별도). 연도를 누르면 그 해 고객만 보여요.</p></div></div>' +
       '<div class="fcyears">' + card('전체 해지 고객', R.end) + card(ty + '년 해지', yr(ty)) + card((ty - 1) + '년 해지', yr(String(ty - 1))) + card('기간 만료 · 갱신 미정 (해지에 안 셈)', R.due) + '</div>'
     if (!R.end.length) return h + '<p class="muted">해지 고객이 없어요.</p></div>'
     h += '<div class="tblwrap"><table class="tbl lpy"><tr><th>해지 연도</th><th class="num">건수</th><th class="num">해지 금액(연)</th><th></th></tr>' + Y.map(function (y) {
       return '<tr class="pick' + (y.year === lpYear ? ' on' : '') + '" data-ly="' + y.year + '"><td><button class="lnk" data-ly="' + y.year + '">' + y.year + '년</button></td><td class="num nw">' + y.n + '건</td><td class="num nw">' + wonx(y.amt) + '</td><td class="barc"><i style="width:' + Math.max(1, Math.round(y.amt / max * 100)) + '%"></i></td></tr>' }).join('') +
       '<tr class="tot"><td>합계</td><td class="num nw">' + R.end.length + '건</td><td class="num nw">' + wonx(tot) + '</td><td></td></tr></table></div>'
     h += '<h4 id="lpList">' + (lpYear ? lpYear + '년에 해지한 고객' : '해지 고객 전체') + ' — ' + xs.length + '건 · 연 ' + money(sumLp(xs)) + (lpYear ? ' <button class="lnk" data-ly="">전체 보기</button>' : '') + '</h4>' +
-      '<div class="tblwrap"><table class="tbl click lpl"><tr><th>고객</th><th>해지일</th><th class="num">해지 금액(연)</th><th>담당</th><th>제품</th><th>해지 사유</th></tr>' + xs.map(function (o) {
+      '<div class="tblwrap"><table class="tbl click lpl"><tr><th>고객</th><th>계약 끝난 날</th><th class="num">해지 금액(연)</th><th>담당</th><th>제품</th><th>해지 사유</th></tr>' + xs.map(function (o) {
         return '<tr data-row="' + o.r._row + '" title="눌러서 해지일 · 금액 · 사유 고치기"><td><b>' + esc(o.who) + '</b></td><td class="nw">' + o.day + (o.day > t ? ' <small class="muted">예정</small>' : '') + '</td><td class="num nw">' + wonx(o.amt) + '</td><td class="nw">' + esc(o.r._own || '') + '</td><td class="wrap">' + esc(o.r['제품'] || '') + '</td><td class="wrap">' + esc(o.why) + '</td></tr>' }).join('') + '</table></div>'
     var more = function (lab, l, f) { return l.length ? '<details class="lpm"><summary>' + lab + ' — ' + l.length + '곳</summary><ul>' + l.map(function (o) { return '<li><button class="lnk" data-cust="' + esc(o.who) + '">' + esc(o.who) + '</button>' + f(o) + '</li>' }).join('') + '</ul></details>' : '' }
     return h + '<h4>해지로 세지 않은 고객</h4>' +
       more('기간이 끝났지만 갱신 · 해지가 정해지지 않음', R.due, function (o) { return ' <span class="muted">' + o.day + ' 종료 · 연 ' + money(o.amt) + '</span>' }) +
       more('유상 유지보수 계약 기록이 없음(구축 · 무상만)', R.none, function () { return '' }) +
       more('계약이 다른 이름으로 이어지거나 두 번 등록됨', R.skip, function (o) { return ' <span class="muted">' + esc(o.why.replace(/^집계 제외\s*[—-]?\s*/, '')) + '</span>' }) +
-      '<p class="hint">갱신하지 않기로 한 고객은 그 유지보수 줄의 상태를 「' + mlabel('미계약') + '」로 바꾸면 여기에 들어와요. 계약 기간 중간에 해지했으면 「해지일」을 적어 주세요(비우면 계약 종료일로 셉니다).</p></div>'
+      '<p class="hint">갱신하지 않기로 한 고객은 그 유지보수 줄의 상태를 「' + mlabel('미계약') + '」로 바꾸면 여기에 들어와요. 계약 기간 중간에 해지했으면 「해지일」을 적어 주세요(비우면 계약 종료일을 씁니다).</p></div>'
   }
   function sumLp(l) { return l.reduce(function (s, o) { return s + o.amt }, 0) }
   function lapseAoa(R) {
-    var line = function (o) { var r = o.r; return [o.day.slice(0, 4), o.who, o.day, o.amt, r._own || '', r['계약사'] || '', r['제품'] || '', r['유지보수 계약명'] || '', o.why] }, H = ['해지 연도', '고객명', '해지일', '해지 금액(연, 원)', '담당 영업', '계약사', '제품', '유지보수 계약명', '해지 사유']
+    var line = function (o) { var r = o.r; return [lapseYear(o), o.who, o.day, o.amt, r._own || '', r['계약사'] || '', r['제품'] || '', r['유지보수 계약명'] || '', o.why] }, H = ['해지 연도', '고객명', '계약 끝난 날', '해지 금액(연, 원)', '담당 영업', '계약사', '제품', '유지보수 계약명', '해지 사유']
     return { '연도별': [['해지 연도', '건수', '해지 금액(연, 원)']].concat(lapseYears(R.end).map(function (y) { return [y.year, y.n, y.amt] }), [['합계', R.end.length, sumLp(R.end)]]),
-      '해지 고객': [H].concat(R.end.map(line)), '기간 만료(갱신 미정)': [['종료 연도', '고객명', '종료일', '연 금액(원)'].concat(H.slice(4))].concat(R.due.map(line)) }
+      '해지 고객': [H].concat(R.end.map(line)), '기간 만료(갱신 미정)': [['종료 연도', '고객명', '종료일', '연 금액(원)'].concat(H.slice(4))].concat(R.due.map(function (o) { return [o.day.slice(0, 4)].concat(line(o).slice(1)) })) }
   }
   // ---------- 엑셀 일괄 등록 — 영업기회(사업계획 양식) · 고객 ----------
   // 머리글 이름으로 칸을 찾는다(순서 · 위치는 달라도 됨). 영업기회: 같은 사업연도 · 고객 · 건명이 이미 있으면 고치고, 없으면 새 줄(다른 해는 새로)
