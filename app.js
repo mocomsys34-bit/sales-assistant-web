@@ -118,7 +118,7 @@
       })
   }
   // 날짜 칸: 시트에는 날짜 값(일련번호, yyyy-mm-dd 표시)으로 쓰고, 서식이 빠져 숫자로 읽히면 'YYYY-MM-DD' 로 되돌린다
-  var DATE_HEAD = /^(계약 시작일|날짜|등록일|수정일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일|발행일|단계 변경일|최초 컨택일|완료일|회신일|게시일|마감일)$/
+  var DATE_HEAD = /^(계약 시작일|날짜|등록일|수정일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일|발행일|단계 변경일|최초 컨택일|완료일|회신일|게시일|마감일|해지일)$/
   var EPOCH = Date.UTC(1899, 11, 30)
   function fromSerial(h, v) { return DATE_HEAD.test(h) && typeof v === 'number' && v > 0 && v < 80000 ? new Date(EPOCH + Math.round(v) * 864e5).toISOString().slice(0, 10) : v }
   function toSerial(v) {
@@ -253,7 +253,7 @@
     delete FST[v]; if (curTab === v) curTab = ''
     if (v === '수금') { billMode = 'cal'; localStorage.setItem('sa.billMode2', 'cal'); calMonth = '' }
     if (v === '일정') { calMode = 'month'; localStorage.setItem('sa.calMode2', 'month'); calMonth = '' }
-    if (v === '유지보수') { mMode = 'list'; localStorage.setItem('sa.mMode', 'list'); fcYear = '' }
+    if (v === '유지보수') { mMode = 'list'; localStorage.setItem('sa.mMode', 'list'); fcYear = ''; lpYear = '' }
     if (v === 'dash') { dMode = 'sum'; localStorage.setItem('sa.dMode', 'sum') }
     window.scrollTo(0, 0); var m = $('#main'); if (m) m.scrollTop = 0
   }
@@ -765,7 +765,7 @@
       var SUB = function (r) { var x = String(r['세부 업종'] || '').trim(); return !x || x === '확인 필요' ? '기타' : x }
       if (tab === '유지보수') {
         var oc = {}; rows.forEach(function (r) { var k = r._own || '담당 없음'; oc[k] = (oc[k] || 0) + 1 })
-        seg = modes('mMode', mMode, [['list', '목록'], ['fc', '연도별 예상 금액']])
+        seg = modes('mMode', mMode, [['list', '목록'], ['fc', '연도별 예상 금액'], ['end', '해지 현황']])
         fil += fitem('담당 영업', sel('mown', ALL.concat(Object.keys(oc).sort(function (a, b) { return a === '담당 없음' ? 1 : b === '담당 없음' ? -1 : a < b ? -1 : 1 }).map(function (k) { return [k, k + ' (' + oc[k] + ')'] }))))
       }
       if (tab === '유지보수' || tab === '고객') fil += fitem('유지보수 형태', sel('mst', ALL.concat(MORDER.filter(function (s) { return tab !== '고객' || s !== '해지(이전 계약)' }).map(function (s) { return [s, mlabel(s)] }), tab === '고객' ? [['구매 전', '구매 전 — 영업기회만']] : [])), 'fMst')
@@ -797,7 +797,7 @@
       var shown = rows
       var draw = function () {
         // 지금 화면에서 안 쓰는 필터는 숨긴다(예상 금액 화면은 담당 영업만 · 발행 달력은 위쪽 ‹ › 로 달을 옮김)
-        var hide = { fMst: tab === '유지보수' && mMode === 'fc', fPgrp: tab === '유지보수' && mMode === 'fc', fPer: tab === '유지보수' && mMode === 'fc', fMonth: billMode === 'cal' }
+        var hide = { fMst: tab === '유지보수' && mMode !== 'list', fPgrp: tab === '유지보수' && mMode === 'fc', fPer: tab === '유지보수' && mMode !== 'list', fMonth: billMode === 'cal' }
         Object.keys(hide).forEach(function (k) { var el = document.getElementById(k); if (el) el.style.display = hide[k] ? 'none' : '' })
         draw0(); var bar = main.querySelector('.fbar'); if (bar) fmark(bar)
       }
@@ -812,6 +812,7 @@
           if (calMode === 'month') { $('#sum').innerHTML = ''; $('#cards').innerHTML = monthGrid(xs, rows.filter(function (r) { return calKind === '전체' || (r['캘린더'] === 'CS' ? 'CS' : '영업') === calKind })); return }
           if (!$('#past').checked) xs = xs.filter(function (r) { return String(r['날짜']) >= today() })
         }
+        if (tab === '유지보수' && mMode === 'end') { $('#sum').innerHTML = ''; $('#cards').innerHTML = lapseView(lapsePick(rows, f, $('#mown').value, $('#pgrp').value)); return }
         if (tab === '유지보수' && mMode === 'fc') { $('#sum').innerHTML = ''; if (fcB === undefined) { $('#cards').innerHTML = '<p class="muted">불러오는 중…</p>'; readTab('손익').then(function (p) { fcB = fcBase(p.rows); draw() }, function () { fcB = null; draw() }); return } var ow0 = $('#mown') && $('#mown').value; $('#cards').innerHTML = fcView(ow0 ? rows.filter(function (r) { return (r._own || '담당 없음') === ow0 }) : rows, fcB); return }
         if (tab === '수금') { var bk = $('#bkind').value; if (bk) xs = xs.filter(function (r) { return bk === 'm' ? !isBuild(r) : isBuild(r) && (bk === 'b' || String(r['회차'] || '일시불') === bk) }) }
         if (tab === '수금' && billMode === 'cal') { if ($('#undone').checked) xs = xs.filter(billOpen); $('#sum').innerHTML = billSum(xs); $('#cards').innerHTML = billGrid(xs); return }  // (「발행 전만」 은 달력 · 목록 똑같이)
@@ -913,6 +914,7 @@
       if ($('#xlsOut')) $('#xlsOut').onclick = function () {
         var lab = Array.prototype.map.call(main.querySelectorAll('.fbar select'), function (el) { return el.value && !el.disabled ? el.options[el.selectedIndex].text.replace(/\s*\(.*\)$/, '') : '' }).filter(Boolean)
         var q = $('#find').value.trim(); if (q) lab.push('찾기 ' + q)
+        if (tab === '유지보수' && mMode === 'end' && lpLast) { var el = Array.prototype.map.call(main.querySelectorAll('#mown, #pgrp'), function (x) { return x.value }).concat([q]).filter(Boolean); xlsBook(lapseAoa(lpLast), '유지보수 해지 현황' + (el.length ? ' - ' + el.join(' · ') : '')).then(function () { toast('해지 현황을 엑셀로 받았어요.') }); return }
         var b = $('#xlsOut'); b.disabled = true
         loadXlsx().then(function (X) {
           var aoa = exportAoa(tab, t.head, shown), ws = X.utils.aoa_to_sheet(aoa), wb = X.utils.book_new()
@@ -944,6 +946,7 @@
         var dd = e.target.closest('.cd[data-day]'); if (dd && !e.target.closest('.ev')) { openForm(tab, t.head, null, preset(dd.getAttribute('data-day'))); return }
         var cq = e.target.closest('[data-cbill]'); if (cq) { var r2 = rows.filter(function (x) { return String(x._row) === cq.getAttribute('data-cbill') })[0]; if (r2) cbDialog(r2, t.head, function () { showTab(tab) }); return }
         var ip = e.target.closest('[data-insp]'); if (ip) { var r0 = rows.filter(function (x) { return String(x._row) === ip.getAttribute('data-insp') })[0]; if (r0) inspDialog(r0, t.head, function () { showTab(tab) }); return }
+        var ly = e.target.closest('[data-ly]'); if (ly) { var y1 = ly.getAttribute('data-ly'); lpYear = y1 === lpYear ? '' : y1; draw(); if (lpYear && $('#lpList')) $('#lpList').scrollIntoView({ block: 'start', behavior: 'smooth' }); return }
         var cu = e.target.closest('[data-cust]'); if (cu) { showCustomer(cu.getAttribute('data-cust')); return }
         var c = e.target.closest('.rec.edit, .ev, tr[data-row]'); if (!c || e.target.closest('a')) return
         var r = rows.filter(function (x) { return String(x._row) === c.getAttribute('data-row') })[0]
@@ -1486,6 +1489,71 @@
           '<td class="num">' + x.yearly.toLocaleString('ko-KR') + '</td><td class="num">' + x.v.toLocaleString('ko-KR') + (x.months < 12 ? ' <small class="muted">(' + x.months + '개월)</small>' : '') + '</td></tr>' }).join('') + '</table></div>'
     }
     return h + '</div>'
+  }
+  // ---------- 해지 현황 — 유상 유지보수를 하다 끝난 고객을 해마다. 기준은 tools/lapse.py 와 똑같이(하나를 바꾸면 둘 다) ----------
+  //  해지일 = 「해지일」 칸 › 금액 있는 줄의 가장 늦은 계약 종료일 · 금액 = 「해지 금액(원)」 › 「금액(원/년)」 · 사유가 「집계 제외」 로 시작하면 뺌
+  function lapseCalc(rows, t) {
+    t = t || today()
+    var day = function (v) { var s = String(v || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '' }, by = {}, out = { end: [], due: [], none: [], skip: [] }
+    rows.forEach(function (r) { var w = String(r['고객명'] || '').trim(); if (w) (by[w] = by[w] || []).push(r) })
+    Object.keys(by).forEach(function (w) {
+      var last = null
+      by[w].forEach(function (r) {
+        var d = day(r['해지일']), e = d || day(r['종료일']), a = nz(r['해지 금액(원)']) || nz(r['금액(원/년)']); if (!e || !(a > 0)) return
+        var o = { r: r, who: w, day: e, own: !!d, amt: a, why: String(r['해지 사유'] || '') }
+        if (!last || (o.own !== last.own ? o.own : o.day > last.day)) last = o
+      })
+      var live = by[w].filter(function (r) { return ['미계약', '해지(이전 계약)'].indexOf(r['상태'] || '미계약') < 0 })
+      if (live.length) {
+        if (last && live.every(function (r) { var e = day(r['종료일']); return r['상태'] === '기간 만료' || (/^(계약 중|무상)$/.test(r['상태']) && e && e < t) })) out.due.push(last)
+        return
+      }
+      var ex = by[w].filter(function (r) { return /^집계 제외/.test(String(r['해지 사유'] || '')) })[0]
+      if (ex) out.skip.push({ r: ex, who: w, why: String(ex['해지 사유']) }); else if (last) out.end.push(last); else out.none.push({ r: by[w][0], who: w })
+    })
+    var srt = function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : a.who < b.who ? -1 : 1 }
+    out.end.sort(srt); out.due.sort(srt); return out
+  }
+  function lapseYears(xs) {
+    var y = {}; xs.forEach(function (o) { var k = o.day.slice(0, 4), v = y[k] = y[k] || { year: k, n: 0, amt: 0 }; v.n++; v.amt += o.amt })
+    return Object.keys(y).sort().reverse().map(function (k) { return y[k] })
+  }
+  var lpYear = '', lpLast = null
+  function lapsePick(rows, f, own, pg) {  // 찾기 · 담당 영업 · 제품군 — 고객마다 계산한 뒤에 거른다(줄을 먼저 거르면 마지막 계약이 달라진다)
+    var R = lapseCalc(rows), hit = function (o) {
+      var r = o.r; if (own && (r._own || '담당 없음') !== own) return false
+      if (pg && prodGroups(r, '유지보수').indexOf(pg) < 0) return false
+      return !f || [o.who, r['유지보수 계약명'], r['제품'], r['계약사'], r._own, o.why, o.day].some(function (v) { return String(v || '').replace(/\s+/g, '').toLowerCase().indexOf(f) >= 0 })
+    }
+    return { end: R.end.filter(hit), due: R.due.filter(hit), none: R.none.filter(hit), skip: R.skip.filter(hit) }
+  }
+  function lapseView(R) {
+    var t = today(), Y = lapseYears(R.end), max = Math.max.apply(null, Y.map(function (y) { return y.amt }).concat([1])), tot = sumLp(R.end)
+    if (lpYear && !Y.some(function (y) { return y.year === lpYear })) lpYear = ''
+    lpLast = R
+    var xs = R.end.filter(function (o) { return !lpYear || o.day.slice(0, 4) === lpYear }), ty = t.slice(0, 4)
+    var card = function (lab, l) { return '<div class="fcy"><span>' + lab + '</span><b>' + l.length + '곳</b><small>연 ' + money(sumLp(l)) + '</small></div>' }, yr = function (k) { return R.end.filter(function (o) { return o.day.slice(0, 4) === k }) }
+    var h = '<div class="fc lp"><div class="fchead"><div><h3>유지보수 해지 현황</h3><p class="muted">유상 유지보수를 하다가 끝난 고객이에요. <b>해지 연도</b> = 마지막 유상 계약이 끝난 해, <b>금액</b> = 그 계약의 1년 금액(VAT 별도). 연도를 누르면 그 해 고객만 보여요.</p></div></div>' +
+      '<div class="fcyears">' + card('전체 해지 고객', R.end) + card(ty + '년 해지', yr(ty)) + card((ty - 1) + '년 해지', yr(String(ty - 1))) + card('기간 만료 · 갱신 미정 (해지에 안 셈)', R.due) + '</div>'
+    if (!R.end.length) return h + '<p class="muted">해지 고객이 없어요.</p></div>'
+    h += '<div class="tblwrap"><table class="tbl lpy"><tr><th>해지 연도</th><th class="num">건수</th><th class="num">해지 금액(연)</th><th></th></tr>' + Y.map(function (y) {
+      return '<tr class="pick' + (y.year === lpYear ? ' on' : '') + '" data-ly="' + y.year + '"><td><button class="lnk" data-ly="' + y.year + '">' + y.year + '년</button></td><td class="num nw">' + y.n + '건</td><td class="num nw">' + wonx(y.amt) + '</td><td class="barc"><i style="width:' + Math.max(1, Math.round(y.amt / max * 100)) + '%"></i></td></tr>' }).join('') +
+      '<tr class="tot"><td>합계</td><td class="num nw">' + R.end.length + '건</td><td class="num nw">' + wonx(tot) + '</td><td></td></tr></table></div>'
+    h += '<h4 id="lpList">' + (lpYear ? lpYear + '년에 해지한 고객' : '해지 고객 전체') + ' — ' + xs.length + '건 · 연 ' + money(sumLp(xs)) + (lpYear ? ' <button class="lnk" data-ly="">전체 보기</button>' : '') + '</h4>' +
+      '<div class="tblwrap"><table class="tbl click lpl"><tr><th>고객</th><th>해지일</th><th class="num">해지 금액(연)</th><th>담당</th><th>제품</th><th>해지 사유</th></tr>' + xs.map(function (o) {
+        return '<tr data-row="' + o.r._row + '" title="눌러서 해지일 · 금액 · 사유 고치기"><td><b>' + esc(o.who) + '</b></td><td class="nw">' + o.day + (o.day > t ? ' <small class="muted">예정</small>' : '') + '</td><td class="num nw">' + wonx(o.amt) + '</td><td class="nw">' + esc(o.r._own || '') + '</td><td class="wrap">' + esc(o.r['제품'] || '') + '</td><td class="wrap">' + esc(o.why) + '</td></tr>' }).join('') + '</table></div>'
+    var more = function (lab, l, f) { return l.length ? '<details class="lpm"><summary>' + lab + ' — ' + l.length + '곳</summary><ul>' + l.map(function (o) { return '<li><button class="lnk" data-cust="' + esc(o.who) + '">' + esc(o.who) + '</button>' + f(o) + '</li>' }).join('') + '</ul></details>' : '' }
+    return h + '<h4>해지로 세지 않은 고객</h4>' +
+      more('기간이 끝났지만 갱신 · 해지가 정해지지 않음', R.due, function (o) { return ' <span class="muted">' + o.day + ' 종료 · 연 ' + money(o.amt) + '</span>' }) +
+      more('유상 유지보수 계약 기록이 없음(구축 · 무상만)', R.none, function () { return '' }) +
+      more('계약이 다른 이름으로 이어지거나 두 번 등록됨', R.skip, function (o) { return ' <span class="muted">' + esc(o.why.replace(/^집계 제외\s*[—-]?\s*/, '')) + '</span>' }) +
+      '<p class="hint">갱신하지 않기로 한 고객은 그 유지보수 줄의 상태를 「' + mlabel('미계약') + '」로 바꾸면 여기에 들어와요. 계약 기간 중간에 해지했으면 「해지일」을 적어 주세요(비우면 계약 종료일로 셉니다).</p></div>'
+  }
+  function sumLp(l) { return l.reduce(function (s, o) { return s + o.amt }, 0) }
+  function lapseAoa(R) {
+    var line = function (o) { var r = o.r; return [o.day.slice(0, 4), o.who, o.day, o.amt, r._own || '', r['계약사'] || '', r['제품'] || '', r['유지보수 계약명'] || '', o.why] }, H = ['해지 연도', '고객명', '해지일', '해지 금액(연, 원)', '담당 영업', '계약사', '제품', '유지보수 계약명', '해지 사유']
+    return { '연도별': [['해지 연도', '건수', '해지 금액(연, 원)']].concat(lapseYears(R.end).map(function (y) { return [y.year, y.n, y.amt] }), [['합계', R.end.length, sumLp(R.end)]]),
+      '해지 고객': [H].concat(R.end.map(line)), '기간 만료(갱신 미정)': [['종료 연도', '고객명', '종료일', '연 금액(원)'].concat(H.slice(4))].concat(R.due.map(line)) }
   }
   // ---------- 엑셀 일괄 등록 — 영업기회(사업계획 양식) · 고객 ----------
   // 머리글 이름으로 칸을 찾는다(순서 · 위치는 달라도 됨). 영업기회: 같은 사업연도 · 고객 · 건명이 이미 있으면 고치고, 없으면 새 줄(다른 해는 새로)
@@ -2163,7 +2231,7 @@
     '일정': ['캘린더', '날짜', '시작', '끝', '고객명', '담당 영업', '유형', '내용', '장소', '상태', '메모'],
     '고객': ['고객명', '업종', '세부 업종', '지역', '담당 영업', '고객 담당자', '연락처', '메모'],  // (검수일은 계약 탭에서 — 고객명으로 저절로 이어진다)
     '계약': ['고객명', '계약사', '계약명', '구분', '제품 금액(원)', '서비스 금액(원)', '하드웨어 금액(원)', '포함 유지보수(원)', '제품 매입(원)', '서비스 매입(원)', '하드웨어 매입(원)', '유지보수 매입(원)', 'TCO 기간(년)', 'TCO 무상(년)', '제품', '계약 규모', '계약금액(원)', '매입금액(원)', '유지보수 금액(원/년)', '유지보수 요율(%)', '계약일', '계약 시작일', '계약 종료일', '검수일', '무상 종료일', '다음 수금일', '메모'],
-    '유지보수': ['고객명', '계약사', '유지보수 계약명', '제품', '금액(원/년)', '전년 금액(원)', '구축비(원)', '요율(%)', '매입금액(원)', '계약일', '시작일', '종료일', '상태', '자동연장', '조건', '청구 주기', '엔지니어', '계산서 메일', '발행 방법', '발행 구분', '검수 · 발행 사이트', '메모'],
+    '유지보수': ['고객명', '계약사', '유지보수 계약명', '제품', '금액(원/년)', '전년 금액(원)', '구축비(원)', '요율(%)', '매입금액(원)', '계약일', '시작일', '종료일', '상태', '해지일', '해지 금액(원)', '해지 사유', '자동연장', '조건', '청구 주기', '엔지니어', '계산서 메일', '발행 방법', '발행 구분', '검수 · 발행 사이트', '메모'],
     '수금': ['구분', '고객명', '건명', '회차', '금액(원)', '청구 예정일', '수금일', '상태'],
     '영업활동': ['날짜', '고객명', '담당 영업', '유형', '내용', '다음 할 일'],
     '이슈': ['등록일', '고객명', '이슈', '구분', '담당', '상태'],
@@ -2178,11 +2246,11 @@
   // 입력 창에 보일 칸 이름 — 시트 칸 이름은 그대로 둔다
   var FLABEL = {
     '계약': { '고객명': '고객사', '구분': '계약 항목', '계약금액(원)': '계약금액 합계(원)', '계약 규모': '유저수', '다음 수금일': '수금 예정일', '유지보수 요율(%)': '유지보수 요율(예상, %)' },
-    '유지보수': { '고객명': '고객사', '금액(원/년)': '유지보수 금액(원/년)', '전년 금액(원)': '전년 유지보수 금액(원/년)', '시작일': '계약 시작일', '종료일': '계약 종료일' }
+    '유지보수': { '고객명': '고객사', '금액(원/년)': '유지보수 금액(원/년)', '전년 금액(원)': '전년 유지보수 금액(원/년)', '시작일': '계약 시작일', '종료일': '계약 종료일', '해지일': '해지일(해지한 고객만)', '해지 금액(원)': '해지 금액(1년, 비우면 유지보수 금액)' }
   }
   var REQ = { '계약': ['구분', '계약일', '계약 시작일', '계약 종료일'] }
   var COND = ['장애시 점검', '반기점검(원격)', '반기점검(방문)', '분기점검(원격)', '분기점검(방문)', '격월점검(원격)', '격월점검(방문)', '매월점검(원격)', '매월점검(방문)', '기타']
-  var DATES = /^(계약 시작일|최초 컨택일|완료일|회신일|게시일|마감일|날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
+  var DATES = /^(해지일|계약 시작일|최초 컨택일|완료일|회신일|게시일|마감일|날짜|등록일|계약일|검수일|무상 종료일|다음 수금일|계약 종료일|시작일|종료일|청구 예정일|수금일)$/
   var WIDE = /^(공고명|회신 내용|비고|요약|후속 조치|진행 상황|내용|메모|요청 내용|조치|이슈|발행 방법|다음 할 일)$/
   // 담당 고르기 — 이슈 · CS 지원 · 일정은 영업 인력 + CS 인력(CS 지원은 CS 먼저)
   var STAFF_TABS = { '이슈': '담당', '지원이력': '담당', '일정': '담당 영업' }
@@ -3261,6 +3329,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { kindsOf: kindsOf, tcoPlan: tcoPlan, tcoRows: tcoRows, fitem: fitem, fmark: fmark, freset: freset, doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, jumpLinks: jumpLinks, fmtAnswer: fmtAnswer, isBuild: isBuild, cbOf: cbOf, cbWait: cbWait, cbSplit: cbSplit, cbCheck: cbCheck, cbText: cbText, cbContact: cbContact, cbHeld: cbHeld, kpiName: kpiName, mopt: mopt, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, csMatch: csMatch, bidMatch: bidMatch, bidGroups: bidGroups, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { lapseCalc: lapseCalc, lapseYears: lapseYears, lapseView: lapseView, lapseAoa: lapseAoa, kindsOf: kindsOf, tcoPlan: tcoPlan, tcoRows: tcoRows, fitem: fitem, fmark: fmark, freset: freset, doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, jumpLinks: jumpLinks, fmtAnswer: fmtAnswer, isBuild: isBuild, cbOf: cbOf, cbWait: cbWait, cbSplit: cbSplit, cbCheck: cbCheck, cbText: cbText, cbContact: cbContact, cbHeld: cbHeld, kpiName: kpiName, mopt: mopt, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, csMatch: csMatch, bidMatch: bidMatch, bidGroups: bidGroups, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
