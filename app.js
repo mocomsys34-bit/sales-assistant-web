@@ -329,10 +329,48 @@
     if (s === '처리 중') return '답을 만드는 중…'
     return '접수 대기 중…'
   }
+  // ---------- 답변에서 앱 화면으로 바로 가기 — 영업팀은 시트를 안 보고 앱만 본다(행 번호는 찾을 수 없음) ----------
+  //  [[영업기회|한국농어촌공사]] → 「영업기회 · 한국농어촌공사 ↗」 단추. 예전 답의 「영업기회」 89행도 단추로(누를 때 그 줄의 고객명이 답에 있는지 확인)
+  var MENU = (function () { var o = {}; VIEWS.forEach(function (x) { o[x[0]] = x[0]; o[x[1]] = x[0] }); return o })(), JUMP = null
+  function menuName(tab) { return (VIEWS.filter(function (x) { return x[0] === tab })[0] || [])[1] || tab }
+  function jumpBtn(tab, label, attr) { return '<button type="button" class="jump" data-jump="' + tab + '"' + attr + '>' + label + ' ↗</button>' }
+  function jumpLinks(h) {  // h = 이미 esc 한 글
+    h = h.replace(/\[\[([^|\]\n]+)(?:\|([^\]\n]*))?\]\]/g, function (m, t, q) { var tab = MENU[t.trim()]; q = (q || '').trim(); return tab ? jumpBtn(tab, menuName(tab) + (q ? ' · ' + q : ''), ' data-q="' + q + '"') : t + (q ? ' · ' + q : '') })
+    var last = ''
+    return h.replace(/「([^」\n]{1,8})」(?:\s*탭)?(?:\s*(\d+)행)?|(영업기회|영업활동|유지보수|계약|수금|고객|이슈|일정)(?:\s*탭)?\s+(\d+)행|(\d+)행(?!\s*(?:추가|모두|씩|을 추가|이 추가|\d))/g, function (m, t, n, t2, n2, n3) {
+      var name = t || t2, tab = name ? MENU[name] : last, row = n || n2 || n3
+      if (name) last = tab && tab !== 'chat' && tab !== 'dash' && tab !== 'board' && tab !== 'set' ? tab : (row ? '' : last)
+      if (!row || !last) return m
+      return jumpBtn(last, name ? menuName(last) : '보기', ' data-r="' + row + '"')
+    })
+  }
+  function coreName(s) { return String(s || '').replace(/\(.*?\)|㈜|주식회사|\s+/g, '').toLowerCase() }
+  function jumpTo(tab, q, row, text) {
+    if (tab === 'board' || tab === 'dash' || tab === 'chat' || tab === 'set') { go(tab); return }
+    delete FST[tab]; if (tab === '수금') billMode = 'list'; if (tab === '유지보수') mMode = 'list'; if (tab === '일정') { calMode = 'list'; calKind = '전체' }
+    JUMP = { tab: tab, q: q || '', row: row ? Number(row) : 0, text: text || '' }; go(tab)
+  }
+  // 화면을 그린 뒤 — 필터를 모두 「전체」로 풀고 찾기에 고객명을 넣어 그 줄만 남긴다
+  function jumpDraw(main, rows, draw) {
+    var J = JUMP; JUMP = null; if (!J) return
+    Array.prototype.forEach.call(main.querySelectorAll('.fbar select'), function (el) { if (Array.prototype.some.call(el.options, function (o) { return o.value === '' })) el.value = '' })
+    ;[['mine', false], ['undone', false], ['bours', false], ['past', true]].forEach(function (x) { var el = document.getElementById(x[0]); if (el) el.checked = x[1] })
+    var f = $('#find'), r = J.row && rows.filter(function (x) { return x._row === J.row })[0], nm = r && coreName(r['고객명'])
+    if (J.row && !(nm && coreName(J.text).indexOf(nm) >= 0)) { draw(); toast('그 뒤에 줄이 바뀌어 바로 열 수 없어요 — 고객명으로 찾아 주세요'); return }
+    var terms = r ? [String(r['고객명'])] : [J.q, J.q.replace(/\(.*?\)/g, '').trim(), J.q.split(/\s+/)[0]].filter(Boolean), ok = !terms.length
+    for (var i = 0; i < terms.length && !ok; i++) { f.value = terms[i]; draw(); ok = !!$('#cards [data-row]') }
+    if (!ok) { f.value = ''; toast('「' + J.q + '」를 찾지 못했어요 — 전체를 보여 드려요') }
+    if (!ok || !terms.length) draw()
+    var hit = r && $('#cards [data-row="' + r._row + '"]'); if (hit) { hit.classList.add('hit'); setTimeout(function () { hit.scrollIntoView({ block: 'center' }) }, 50) }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-jump]'); if (!b) return
+    var p = b.closest('.pair'); jumpTo(b.getAttribute('data-jump'), b.getAttribute('data-q'), b.getAttribute('data-r'), p ? p.textContent : '')
+  })
   function fmtAnswer(s) {
     var h = esc(s)
     h = h.replace(/(https?:\/\/[^\s<)]+)/g, function (u) { var label = /docs\.google\.com\/document/.test(u) ? '📄 문서 열기' : /drive\.google\.com/.test(u) ? '📁 파일 열기' : u; return '<a href="' + u + '" target="_blank" rel="noopener">' + label + '</a>' })
-    h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    h = jumpLinks(h).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
     return h.split('\n').map(function (l) { return /^\s*[-•]\s+/.test(l) ? '<div class="li">' + l.replace(/^\s*[-•]\s+/, '') + '</div>' : l ? '<div>' + l + '</div>' : '<div class="gap"></div>' }).join('')
   }
   function renderChat() {
@@ -352,7 +390,7 @@
         : '<div class="bubble a' + (r['상태'] === '오류' ? ' error' : '') + '">' + fmtAnswer(r['답변']) +
           '<div class="meta">' + esc(String(r['답변 시각'] || '').slice(5)) + voiceButton(r) + '</div></div>'
       return '<div class="pair"><div class="bubble q' + (mine ? ' mine' : '') + '"><div class="meta">' + esc(r['질문자']) + ' · ' + esc(String(r['시각']).slice(5)) + '</div>' +
-        esc(r['질문']) + att + '</div>' + ans + '</div>'
+        esc(String(r['질문'] || '').replace(/\s*\(영업기회 \d+행\)/, '')) + att + '</div>' + ans + '</div>'
     }).join('')
     Array.prototype.forEach.call(main.querySelectorAll('.listen'), function (b) {
       b.onclick = function () {
@@ -912,7 +950,7 @@
         if (r && r._auto) { showCustomer(r['고객명']); return }  // (저절로 보이는 만료 · 구축 마감 — 고칠 건 계약 · 유지보수 탭에서)
         if (r) tab === '고객' ? showCustomer(r['고객명']) : openForm(tab, t.head, r)
       }
-      draw()
+      draw(); jumpDraw(main, rows, draw)
       if (same && FST[tab]) { var f0 = FST[tab]; setTimeout(function () { (document.scrollingElement || document.body).scrollTop = f0.doc; main.scrollTop = f0.main; if ($('#cards')) $('#cards').scrollTop = f0.cards }, 0) }
       keepState(tab)
     }, function (e) { if (e.message !== 'auth' && e.message !== 'access') $('#main').innerHTML = '<p class="err">' + esc(e.message) + '</p>' })
@@ -1815,7 +1853,7 @@
   function inspDialog(k, head, done) {
     var d = document.createElement('div'); d.className = 'sheet form'
     d.innerHTML = '<div class="card" style="max-width:600px"><div class="fh"><h3>구축 완료</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' +
-      '<p><b>' + esc(k['고객명']) + '</b><br><span class="muted">' + esc(k['계약명'] || '') + '</span><br><small class="muted">계약금액 ' + esc(wonx(k['계약금액(원)'])) + ' · 계약 종료일 ' + esc(String(k['계약 종료일'] || '').slice(0, 10) || '없음') + ' · 계약 탭 ' + k._row + '행</small></p>' +
+      '<p><b>' + esc(k['고객명']) + '</b><br><span class="muted">' + esc(k['계약명'] || '') + '</span><br><small class="muted">계약금액 ' + esc(wonx(k['계약금액(원)'])) + ' · 계약 종료일 ' + esc(String(k['계약 종료일'] || '').slice(0, 10) || '없음') + '</small></p>' +
       '<div class="fld"><label for="iDate">검수일(구축 완료일)</label><input id="iDate" type="date" min="1900-01-01" max="2099-12-31" value="' + today() + '"></div>' +
       '<div id="iBill"></div><p class="hint" id="iFree">불러오는 중…</p><div class="row"><button id="iCancel">취소</button><button class="primary" id="iSave" disabled>구축 완료로</button></div></div>'
     document.body.appendChild(d)
@@ -1825,7 +1863,7 @@
     var go = function (items) { return skip() || S.amt <= 0 || (!S.todo.length && items.every(function (x) { return x.done }) && items.reduce(function (a, x) { return a + x.amt }, 0) >= S.left) }
     var show = function () {
       var v = $('#iDate', d).value, p = plan(v), its = ed && !skip() ? ed.read() : [], now = go(its)
-      var free = p ? '유지보수(TCO ' + k['TCO 기간(년)'] + '년): ' + tcoText(p) : fr ? '유지보수 ' + fr._row + '행이 ' + v + ' ~ ' + freeEnd(fr, v) + ' 무상으로 바뀌어요' : '이 계약의 무상 유지보수 줄이 없어 검수일만 적어요(서비스 건이거나, 필요하면 유지보수 탭에서 직접)'
+      var free = p ? '유지보수(TCO ' + k['TCO 기간(년)'] + '년): ' + tcoText(p) : fr ? '유지보수가 ' + v + ' ~ ' + freeEnd(fr, v) + ' 무상으로 바뀌어요' : '이 계약의 무상 유지보수 줄이 없어 검수일만 적어요(서비스 건이거나, 필요하면 유지보수 탭에서 직접)'
       $('#iFree', d).textContent = !v ? '검수일을 넣어 주세요' : now ? '저장하면 바로 — ' + free + '.' : '저장하면 「계산서 대기」가 되고, 계산서를 모두 발행 완료하면 — ' + free + '.'
       var bx = $('#cbEdI', d); if (bx) bx.style.display = skip() ? 'none' : ''
     }
@@ -1853,7 +1891,7 @@
         if (tp) return tcoSave(k2, k._row, '')
         if (!fr) return ''
         var mset = { '상태': '무상', '시작일': v, '종료일': fe }; if (M.head.indexOf('검수일') >= 0) mset['검수일'] = v
-        return store.update('유지보수', M.head, [{ row: fr._row, set: mset, log: '검수일에서: 무상 ' + String(fr['시작일']).slice(0, 10) + '~' + String(fr['종료일']).slice(0, 10) + ' → ' + v + '~' + fe + ' (계약 ' + k._row + '행)' }]).then(function () { return '유지보수 ' + fr._row + '행 무상 ' + v + '~' + fe })
+        return store.update('유지보수', M.head, [{ row: fr._row, set: mset, log: '검수일에서: 무상 ' + String(fr['시작일']).slice(0, 10) + '~' + String(fr['종료일']).slice(0, 10) + ' → ' + v + '~' + fe + ' (계약 ' + k._row + '행)' }]).then(function () { return '유지보수 무상 ' + v + '~' + fe })
       }).then(function (m) { d.remove(); toast(k['고객명'] + ' 구축 완료 ' + v + (m ? ' · ' + m : '')); if (done) done() }, function (e2) { if (step) { d.remove(); if (done) done() } else btn.disabled = false; if (e2.message !== 'auth') toast((step || '저장하지 못했어요 — ') + e2.message) })
     }
   }
@@ -1971,7 +2009,7 @@
   // 계약 카드의 「계산서」 — 등록한 구축 계산서 보기 · 발행 완료 · 회차 더하기
   function cbDialog(k, chead, done) {
     var d = document.createElement('div'); d.className = 'sheet form'
-    d.innerHTML = '<div class="card" style="max-width:600px"><div class="fh"><h3>구축 계산서</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div><p><b>' + esc(k['고객명']) + '</b><br><span class="muted">' + esc(k['계약명'] || '') + '</span><br><small class="muted">계약금액 ' + esc(wonx(k['계약금액(원)'])) + ' · 검수일 ' + esc(k['검수일'] || '아직') + ' · 계약 탭 ' + k._row + '행</small></p><div id="cbBody"><p class="muted">불러오는 중…</p></div></div>'
+    d.innerHTML = '<div class="card" style="max-width:600px"><div class="fh"><h3>구축 계산서</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div><p><b>' + esc(k['고객명']) + '</b><br><span class="muted">' + esc(k['계약명'] || '') + '</span><br><small class="muted">계약금액 ' + esc(wonx(k['계약금액(원)'])) + ' · 검수일 ' + esc(k['검수일'] || '아직') + '</small></p><div id="cbBody"><p class="muted">불러오는 중…</p></div></div>'
     document.body.appendChild(d)
     var changed = false, close = function () { d.remove(); if (changed && done) done() }
     d.querySelector('.xbtn').onclick = close
@@ -2052,7 +2090,7 @@
         var now = {}; cur[t].rows.forEach(function (r) { now[r._row] = r })
         sets[t].slice().sort(function (a, b) { return b._row - a._row }).forEach(function (r) {
           var n = now[r._row], key = cur[t].head.slice(0, 4)
-          if (!n || key.some(function (h) { return String(n[h] == null ? '' : n[h]) !== String(r[h] == null ? '' : r[h]) })) throw new Error(t + ' ' + r._row + '행이 그새 바뀌었어요 — 화면을 새로 불러온 뒤 다시 지워 주세요')
+          if (!n || key.some(function (h) { return String(n[h] == null ? '' : n[h]) !== String(r[h] == null ? '' : r[h]) })) throw new Error(menuName(t) + ' — 이 줄이 그새 바뀌었어요 — 화면을 새로 불러온 뒤 다시 지워 주세요')
           reqs.push({ deleteDimension: { range: { sheetId: ids[t], dimension: 'ROWS', startIndex: r._row - 1, endIndex: r._row } } })
           logs.push([nowKst(), auth.me.name + '(화면)', t, r._row, ('삭제: ' + cur[t].head.filter(function (h) { return h && String(r[h] == null ? '' : r[h]).trim() }).map(function (h) { return h + '=' + r[h] }).join(' · ')).slice(0, 900)])
         })
@@ -2070,7 +2108,7 @@
       deleteRows(sets).then(function (k) { toast(k + '줄을 지웠어요' + (msg || '')); after() }, function (e) { if (e.message !== 'auth') toast('지우지 못했어요 — ' + e.message) })
     }
     if (tab !== '고객') {
-      if (confirm('「' + label + '」 (' + tab + ' 탭 ' + r._row + '행)을 지울까요?\n시트에서 이 줄이 없어지고, 지운 내용은 「변경기록」 탭에 남아요.')) { var o = {}; o[tab] = [r]; go2(o) }
+      if (confirm('「' + label + '」 (' + menuName(tab) + ')을 지울까요?\n이 줄이 없어지고, 지운 내용은 「변경기록」 탭에 남아요.')) { var o = {}; o[tab] = [r]; go2(o) }
       return
     }
     readMany(CTABS).then(function (D) {
@@ -2305,7 +2343,7 @@
         return Array.isArray(p) ? p : (p ? L[p] || [] : null)
       }
       var d = host || document.createElement('div'); d.className = 'sheet form'
-      d.innerHTML = '<div class="card"><div class="fh"><h3>' + esc(extra.title || (r ? tab + ' 고치기' : (ADDLABEL[tab] || tab + ' 입력'))) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' + (r ? '<p class="file">' + esc(tab) + ' 탭 ' + r._row + '행</p>' : '') + '<div class="fields">' +
+      d.innerHTML = '<div class="card"><div class="fh"><h3>' + esc(extra.title || (r ? tab + ' 고치기' : (ADDLABEL[tab] || tab + ' 입력'))) + '</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div>' + '<div class="fields">' +
         fields.map(function (h, i) {
           var v = preset && preset[h] != null ? preset[h] : r ? r[h] : (tab === '영업기회' && h === '사업연도' ? String(+today().slice(0, 4) + (+today().slice(5, 7) >= 11 ? 1 : 0)) : tab === '일정' && h === '상태' ? '예정' : tab === '지원이력' && h === '상태' ? '접수' : tab === '지원이력' && h === '담당 부서' ? 'CS' : tab === '입찰공고' && h === '상태' ? '검토 중' : tab === '영업기회' && h === '단계' ? (L['단계'][0] || '') : tab === '영업기회' && h === '확률(%)' ? (L._prob[L['단계'][0]] || '') : h === '최초 컨택일' ? today() : (/^(담당 영업|담당)$/.test(h) ? auth.me.name : (DATES.test(h) && /^(날짜|등록일)$/.test(h) ? today() : (tab === '유지보수' && h === '연도' ? today().slice(0, 4) : ''))))
           if (tab === '유지보수' && h === '상태' && r && r._s && !(preset && preset[h] != null)) v = r._s  // 화면에 보이는 상태(만료 임박 · 기간 만료) 그대로
@@ -2401,14 +2439,14 @@
           if (!mine.length) { toast(cur['고객명'] + '의 기존 유지보수 계약이 없어요 — 별도로 저장하세요'); return }
           var p = document.createElement('div'); p.className = 'sheet'
           p.innerHTML = '<div class="card"><div class="fh"><h3>어느 계약에 합산할까요?</h3><button class="icon xbtn" title="닫기 (Esc)">✕</button></div><p class="hint">' + esc(cur['고객명']) + '의 유지보수 계약이에요. 누르면 그 계약을 고치는 창으로 바뀌어요.</p><div class="mlist">' +
-            mine.map(function (x, k) { return '<button class="mpick" data-k="' + k + '"><b>' + esc(x['유지보수 계약명'] || x['제품'] || '(이름 없음)') + '</b> <span class="badge">' + esc(mlabel(x._s || x['상태'])) + '</span><br><small>' + esc(String(x['시작일'] || '').slice(0, 10)) + ' ~ ' + esc(String(x['종료일'] || '').slice(0, 10)) + ' · ' + money(Number(x['금액(원/년)']) || 0) + ' · ' + x._row + '행</small></button>' }).join('') + '</div></div>'
+            mine.map(function (x, k) { return '<button class="mpick" data-k="' + k + '"><b>' + esc(x['유지보수 계약명'] || x['제품'] || '(이름 없음)') + '</b> <span class="badge">' + esc(mlabel(x._s || x['상태'])) + '</span><br><small>' + esc(String(x['시작일'] || '').slice(0, 10)) + ' ~ ' + esc(String(x['종료일'] || '').slice(0, 10)) + ' · ' + money(Number(x['금액(원/년)']) || 0) + '</small></button>' }).join('') + '</div></div>'
           document.body.appendChild(p)
           p.onclick = function (e) {
             var b = e.target.closest('.mpick'); if (!b) { if (e.target === p) p.remove(); return }
             var x = mine[+b.getAttribute('data-k')]; p.remove()
             openForm('유지보수', head, x, mergePreset(x, cur, today()), done, d, {
               title: '합산 — ' + (x['유지보수 계약명'] || '기존 계약') + '에 더하기', saveLabel: '합산 저장', merge: { src: r },
-              note: '금액은 기존 + 새 금액, 종료일은 더 늦은 날, 상태는 계약 중으로 채워 두었어요. 맞게 고친 뒤 저장하세요.' + (r ? ' 저장하면 원래 줄(' + r._row + '행)은 「기타」로 바꾸고 메모에 합산했다고 남겨요.' : ''),
+              note: '금액은 기존 + 새 금액, 종료일은 더 늦은 날, 상태는 계약 중으로 채워 두었어요. 맞게 고친 뒤 저장하세요.' + (r ? ' 저장하면 원래 줄은 「기타」로 바꾸고 메모에 합산했다고 남겨요.' : ''),
               backLabel: '← 돌아가기', back: function () { openForm('유지보수', head, r, cur, done, d) }
             })
           }
@@ -2571,7 +2609,7 @@
         save.then(function (n) {
           append('변경기록', [nowKst(), auth.me.name + '(화면)', tab, n, (r ? '고침: ' : '추가: ') + what.slice(0, 400)]).catch(function () {})
           if (tab === '고객') lists = null
-          d.remove(); toast(extra.opp ? '계약 ' + n + '행에 등록하고 영업기회를 「계약」으로 바꿨어요' : tab + ' ' + n + '행에 ' + (r ? '고쳤어요' : '저장했어요'))
+          d.remove(); toast(extra.opp ? '구축 계약에 등록하고 영업기회를 「계약」으로 바꿨어요' : menuName(tab) + '에 ' + (r ? '고쳤어요' : '저장했어요'))
           if (done) done(); else showTab(extra.opp ? '영업기회' : tab)
           if (hold) cbDialog(Object.assign({}, got, { _row: Number(n) }), head, function () { if (view === '계약') showTab('계약') })
         }, function (e) { $('#fSave', d).disabled = false; if (e.message !== 'auth') toast('저장하지 못했어요 — ' + e.message) })
@@ -2866,9 +2904,9 @@
       var h = '<div class="dash stat"><p class="hint">시트의 메모 · 비고 · 계약 구분 · 유지보수 방식에 「중복」 · 「확인 필요」 · 「애매」가 적힌 줄이에요. 줄을 누르면 고치기 창이 열리고, 왼쪽 아래 「삭제」로 지울 수 있어요. 표의 「탭 · 행」이 시트에서 찾는 경로예요.</p>' +
         (X.length ? '' : '<p class="muted">확인할 줄이 없어요.</p>') +
         ['중복(지울 줄)', '중복 의심', '확인 필요'].filter(function (k) { return by[k] }).map(function (k) {
-          return '<h4>' + k + ' — ' + by[k].length + '줄</h4><div class="tw"><table class="tbl click"><tr><th>탭 · 행</th><th>고객</th><th>건</th><th>적힌 내용</th></tr>' + by[k].map(function (x) {
+          return '<h4>' + k + ' — ' + by[k].length + '줄</h4><div class="tw"><table class="tbl click"><tr><th>메뉴</th><th>고객</th><th>건</th><th>적힌 내용</th></tr>' + by[k].map(function (x) {
             var tt = TITLE[x.tab] || ['고객명', '']
-            return '<tr data-ck="' + X.indexOf(x) + '"><td class="nw">' + esc(x.tab) + ' ' + x.r._row + '행</td><td>' + esc(x.r['고객명']) + '</td><td class="wrap">' + esc(x.r[tt[1]] || '') + '</td><td class="wrap">' + esc(x.text) + '</td></tr>'
+            return '<tr data-ck="' + X.indexOf(x) + '"><td class="nw">' + esc(menuName(x.tab)) + '</td><td>' + esc(x.r['고객명']) + '</td><td class="wrap">' + esc(x.r[tt[1]] || '') + '</td><td class="wrap">' + esc(x.text) + '</td></tr>'
           }).join('') + '</table></div>'
         }).join('') + '</div>'
       $('#dbody').innerHTML = h
@@ -3223,6 +3261,6 @@
     })
   }
   // 기능 점검(tools/check.py)용 — 시험 페이지가 window.SA_TEST 를 두면 로그인 · 화면 시작 없이 함수만 내준다
-  if (window.SA_TEST) { window.SA_TEST.api = { kindsOf: kindsOf, tcoPlan: tcoPlan, tcoRows: tcoRows, fitem: fitem, fmark: fmark, freset: freset, doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, isBuild: isBuild, cbOf: cbOf, cbWait: cbWait, cbSplit: cbSplit, cbCheck: cbCheck, cbText: cbText, cbContact: cbContact, cbHeld: cbHeld, kpiName: kpiName, mopt: mopt, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, csMatch: csMatch, bidMatch: bidMatch, bidGroups: bidGroups, oppTable: oppTable, today: today }; return }
+  if (window.SA_TEST) { window.SA_TEST.api = { kindsOf: kindsOf, tcoPlan: tcoPlan, tcoRows: tcoRows, fitem: fitem, fmark: fmark, freset: freset, doneBox: doneBox, billDoneList: billDoneList, billPlan: billPlan, billEdit: billEdit, sameBill: sameBill, fcAoa: fcAoa, domSheets: domSheets, freeRowFor: freeRowFor, freeEnd: freeEnd, remindDays: remindDays, autoDeadlines: autoDeadlines, markDlv: markDlv, prodGroups: prodGroups, inPeriod: inPeriod, prodCatalog: prodCatalog, prodSplit: prodSplit, prodPicker: prodPicker, prodWire: prodWire, mailOf: mailOf, freshView: freshView, getModes: function () { return [billMode, mMode, calMonth, dMode, !!FST['수금']] }, setModes: function () { billMode = 'list'; mMode = 'fc'; calMonth = '2025-01'; dMode = 'x'; FST['수금'] = { v: {} } }, billVat: billVat, setCalMonth: function (m) { calMonth = m }, billGrid: billGrid, billDoneDay: billDoneDay, billShow: billShow, billLate: billLate, bizDay: bizDay, scheduleActivity: scheduleActivity, personColor: personColor, calHead: calHead, setHols: setHols, monthGrid: monthGrid, custSplit: custSplit, newMaint: newMaint, deliveredRows: deliveredRows, markDlv: markDlv, FLABEL: FLABEL, REQ: REQ, COND: COND, mergeTargets: mergeTargets, mergePreset: mergePreset, winLoss: winLoss, wonContract: wonContract, buyers: buyers, devReal: devReal, staff: staff, exportAoa: exportAoa, fileKind: fileKind, markM: markM, mlabel: mlabel, jumpLinks: jumpLinks, fmtAnswer: fmtAnswer, isBuild: isBuild, cbOf: cbOf, cbWait: cbWait, cbSplit: cbSplit, cbCheck: cbCheck, cbText: cbText, cbContact: cbContact, cbHeld: cbHeld, kpiName: kpiName, mopt: mopt, MORDER: MORDER, MRANK: MRANK, billInfo: billInfo, billItem: billItem, seqNext: seqNext, dropOk: dropOk, dropSetup: dropSetup, confirmUpload: confirmUpload, sendFiles: sendFiles, pendingFiles: function () { return pending }, setView: function (v) { view = v }, doneBox: doneBox, billOrigDate: billOrigDate, attList: attList, fileChips: fileChips, fileQuestion: fileQuestion, linkedName: linkedName, linkKey: linkKey, personLegend: personLegend, billOpen: billOpen, chatMine: chatMine, maintOwners: maintOwners, billKind: billKind, mtags: mtags, billGrid: billGrid, billSum: billSum, korDate: korDate, planRows: planRows, fcCalc: fcCalc, fcBase: fcBase, statPL: statPL, statCust: statCust, svgBars: svgBars, statView: statView, gp: gp, fcView: fcView, partnerStat: partnerStat, mailBook: mailBook, mailsIn: mailsIn, checkRows: checkRows, PREF: PREF, setD: function (m, e) { dMode = m; dEst = !!e }, custRows: custRows, planMerge: planMerge, custMerge: custMerge, ymOf: ymOf, yearAfter: yearAfter, colA: colA, bc: bc, FORM: FORM, PICK_BY: PICK_BY, csMatch: csMatch, bidMatch: bidMatch, bidGroups: bidGroups, oppTable: oppTable, today: today }; return }
   if (!takeRedirect()) start()
 })()
