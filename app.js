@@ -1329,16 +1329,19 @@
     document.body.appendChild(d)
     readMany(['유지보수', '수금', '계약']).then(function (D) {
       var M = D['유지보수'], BH = D['수금'].head
-      var pick = function (who) {
+      var pick = function (who, due) {
         var ms = M.rows.filter(function (m) { return m['고객명'] === who })
-        return ms.filter(function (m) { return String(m['발행 방법'] || '').trim() && /^(계약 중|기간 만료|무상)$/.test(m['상태']) })[0] || ms.filter(function (m) { return String(m['발행 방법'] || '').trim() })[0] || ms[0] || {}
+        // (계약이 여러 줄이면 이 계산서 날짜가 기간 안에 드는 계약의 발행 방법 — 첫 줄은 이미 끝난 옛 계약일 수 있다. 2026-12-30 메리츠화재)
+        var ok = ms.filter(function (m) { return String(m['발행 방법'] || '').trim() && /^(계약 중|기간 만료|무상)$/.test(m['상태']) })
+        var on = function (m) { return String(m['시작일'] || '').slice(0, 10) <= due && String(m['종료일'] || '9999').slice(0, 10) >= due }
+        return ok.filter(on)[0] || ok[0] || ms.filter(function (m) { return String(m['발행 방법'] || '').trim() })[0] || ms[0] || {}
       }
       var total = 0, warns = [], rev = [], site = []
-      xs = xs.filter(function (r) { if (isBuild(r)) return true; var m = pick(r['고객명']), k = billKind(m); if (k.site) site.push([r, m]); if (k.rev) { rev.push([r, m]); return false } return true })
+      xs = xs.filter(function (r) { if (isBuild(r)) return true; var m = pick(r['고객명'], String(r['청구 예정일'] || '').slice(0, 10)), k = billKind(m); if (k.site) site.push([r, m]); if (k.rev) { rev.push([r, m]); return false } return true })
       xs = xs.filter(function (r) { return !isBuild(r) }).concat(xs.filter(isBuild)); var nb = xs.filter(isBuild).length, nm = xs.length - nb
       var blocks = xs.map(function (r) {
         if (isBuild(r)) { var bt = cbText(r, D['계약'].rows); total += Number(r['금액(원)']) || 0; bt.warn.forEach(function (w) { warns.push(r['고객명'] + ': ' + w) }); return bt.text }
-        var m = pick(r['고객명']), k = (/· (\d+)\)/.exec(String(r['건명'])) || [])[1] || '1', inf = billInfo(m['발행 방법'], k), it = billItem(inf['품명'], r, inf.ref, seqNext(r, all))
+        var m = pick(r['고객명'], String(r['청구 예정일'] || '').slice(0, 10)), k = (/· (\d+)\)/.exec(String(r['건명'])) || [])[1] || '1', inf = billInfo(m['발행 방법'], k), it = billItem(inf['품명'], r, inf.ref, seqNext(r, all))
         if (!inf.form && String(m['발행 방법'] || '').trim()) { it = { text: r['고객명'] + ' Mpower 유지보수 ' + Number(String(r['청구 예정일']).slice(5, 7)) + '월분', warn: ['발행 방법이 양식이 아님(포털 · 역발행 등) — 비고 확인'] } }
         var amt = Number(r['금액(원)']) || 0; total += amt
         var who = inf['계약사'] || m['계약사'] || r['고객명'], tel = inf['담당자'] || m['계산서 메일'] || ''
